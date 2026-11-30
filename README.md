@@ -2,16 +2,16 @@
 
 # ChatGPT Cleaner
 
-**A lightweight, privacy-friendly userscript for managing ChatGPT conversations in bulk.**
+**A lightweight, privacy-friendly userscript for managing ChatGPT conversations and Space images in bulk.**
 
 Search, filter by project, archive, restore and clean up large ChatGPT histories from a compact UI designed to feel at home inside ChatGPT.
 
-[![Version](https://img.shields.io/badge/version-1.0.0-10a37f?style=flat-square)](#changelog)
-[![Userscript](https://img.shields.io/badge/userscript-Tampermonkey-111111?style=flat-square)](#installation)
+[![Version](https://img.shields.io/badge/version-1.3.0-10a37f?style=flat-square)](CHANGELOG.md)
+[![Userscript](https://img.shields.io/badge/userscript-Violentmonkey%20%7C%20Tampermonkey-111111?style=flat-square)](#installation)
 [![License](https://img.shields.io/badge/license-MIT-blue?style=flat-square)](LICENSE)
 [![ChatGPT](https://img.shields.io/badge/ChatGPT-web-10a37f?style=flat-square)](https://chatgpt.com/)
 
-[Install userscript](https://raw.githubusercontent.com/ArielRSousa/chatgpt-cleaner/main/chatgpt-cleaner.user.js) · [Report a bug](https://github.com/dotKz/chatgpt-cleaner/issues/new?template=bug_report.yml) · [Request a feature](https://github.com/dotKz/chatgpt-cleaner/issues/new?template=feature_request.yml)
+[Install userscript](https://raw.githubusercontent.com/ArielRSousa/chatgpt-cleaner/main/chatgpt-cleaner.user.js) · [Report a bug](https://github.com/ArielRSousa/chatgpt-cleaner/issues/new?template=bug_report.yml) · [Request a feature](https://github.com/ArielRSousa/chatgpt-cleaner/issues/new?template=feature_request.yml)
 
 **English** · [Français](README.fr.md)
 
@@ -27,11 +27,17 @@ ChatGPT Cleaner adds a compact conversation manager directly to the ChatGPT web 
 
 ## Images module (this fork)
 
-Version 1.2.0 adds API-based image management inside the **Images / Imagens** tab.
+Version 1.3.0 provides API-based image management inside the **Images / Imagens** tab.
+
+The pictures below are **illustrative examples with fictional filenames and artwork**; they do not show a real account.
+
+| Select images | Preview an image | Follow deletion progress |
+| --- | --- | --- |
+| ![Image list with thumbnails and selection controls](docs/screenshots/images-selection.svg) | ![Larger image preview in a separate dialog](docs/screenshots/images-preview.svg) | ![Deletion count and progress bar](docs/screenshots/images-progress.svg) |
 
 1. Open the Cleaner panel from any signed-in ChatGPT page and select **Images**. It loads the image list automatically; **Load images** refreshes it.
 2. Review the thumbnails. Click a thumbnail to open a larger preview; it does not select the image. Previews use the available thumbnail and may be low resolution.
-3. Enter a positive quantity and choose **Select quantity**, or check individual filenames in the preview.
+3. Enter a positive quantity and choose **Select quantity**, or check individual rows in the list. Opening a preview never changes the selection.
 4. Review the selected files and press **Delete selected**. Confirm the count.
 5. The queue rechecks each file's metadata and moves it to Space Trash with `soft_delete=true`. It does not delete chats or empty Trash.
 6. **Stop** ends remaining work. A deletion already sent may still complete. Refresh the list after interruption or a network error before trying again.
@@ -44,7 +50,7 @@ Only native library files explicitly classified as owned images are eligible. Sh
 
 The endpoint shapes were inspected in ChatGPT's public client code on 2026-11-30. Listing uses `POST /backend-api/files/library` with an image category and cursor; deletion uses `DELETE /backend-api/files/library/files/{id}` with `soft_delete=true`, following Space's ordinary delete operation. These internal APIs can change. A changed response schema fails closed.
 
-API behavior is covered by mocked DOM/network tests, and the panel was checked in a local browser fixture. Live authenticated scanning and deletion have not been verified with this release. Tokens are kept in memory and sent only to the current ChatGPT origin; no credentials are stored or exported.
+API behavior is covered by mocked DOM/network tests, and the panel was checked in a local browser fixture. A user screenshot confirmed one successful soft deletion on a real account; broad live deletion was not independently tested. Tokens are kept in memory and sent only to the current ChatGPT origin; no credentials are stored or exported.
 
 Disable the old standalone image-deletion userscript to avoid duplicate controls.
 
@@ -74,20 +80,21 @@ npm test
 - **Dark/light adaptation** to the current ChatGPT theme.
 - **Progressive rendering, limited project concurrency and retries** to remain responsive on large histories.
 - **No external dependencies, analytics or tracking.**
+- **Space images**: scan without opening Space, inspect thumbnails, select by quantity or individually, preview separately, and follow confirmed deletion progress.
 
 ## Installation
 
-### Recommended — Tampermonkey
+### Violentmonkey or Tampermonkey
 
-1. Install **Tampermonkey** in your browser.
+1. Install **Violentmonkey** or **Tampermonkey** in your browser.
 2. Open the [raw userscript](https://raw.githubusercontent.com/ArielRSousa/chatgpt-cleaner/main/chatgpt-cleaner.user.js).
-3. Confirm the installation in Tampermonkey.
+3. Confirm the installation in your userscript manager.
 4. Reload [chatgpt.com](https://chatgpt.com/).
 5. Open **ChatGPT Cleaner** from its floating launcher.
 
 ### Manual installation
 
-1. Open Tampermonkey.
+1. Open Violentmonkey or Tampermonkey.
 2. Create a new userscript.
 3. Replace the default content with [`chatgpt-cleaner.user.js`](chatgpt-cleaner.user.js).
 4. Save the script and reload ChatGPT.
@@ -101,7 +108,7 @@ npm test
 5. Select the conversations you want to manage.
 6. Use **Archive**, **Restore** or **Delete**.
 
-The **Selected** view is useful as a final review step before running a bulk action.
+The **Selected** view is useful as a final review step before running a bulk chat action. For images, use the **Images** tab and review the checked rows before confirming deletion.
 
 ## Privacy
 
@@ -120,7 +127,7 @@ ChatGPT Cleaner targets:
 - `https://chatgpt.com/*`
 - `https://chat.openai.com/*`
 
-A userscript manager such as Tampermonkey is required.
+A userscript manager such as Violentmonkey or Tampermonkey is required.
 
 The script is intended for the **ChatGPT web app**. It is not a native iOS, Android or desktop-app extension.
 
@@ -134,12 +141,12 @@ Always review your selection before using bulk actions. Deletion behavior follow
 
 ## Updating
 
-When installed through the raw `.user.js` URL, Tampermonkey can use the `@updateURL` metadata to detect newer versions.
+When installed through the raw `.user.js` URL, your userscript manager can use the `@updateURL` metadata to detect newer versions.
 
-Every public release should increment the userscript `@version`, for example:
+Every public release increments the userscript `@version`, for example:
 
 ```text
-1.0.0 → 1.0.1 → 1.1.0 → 2.0.0
+1.2.0 → 1.2.1 → 1.2.2 → 1.3.0
 ```
 
 This project follows [Semantic Versioning](https://semver.org/).
@@ -168,20 +175,11 @@ chatgpt-cleaner/
 
 ## Changelog
 
-### v1.0.0
+### v1.3.0
 
-Initial public release.
-
-Highlights:
-
-- Native-style compact conversation manager.
-- Active / archive / selection views.
-- Project-aware filtering and searchable project dropdown.
-- Search and multiple sort modes.
-- Bulk archive, restore and delete actions.
-- Automatic theme and language adaptation.
-- 15 supported interface languages.
-- Performance optimizations for larger histories.
+- Added lazy image thumbnails and a separate preview dialog.
+- Simplified the image panel by removing the redundant heading and Space link.
+- Kept selection independent from preview; the deletion dock shows confirmed progress.
 
 See [`CHANGELOG.md`](CHANGELOG.md) for the full history.
 
@@ -196,7 +194,7 @@ For bugs, include your browser, userscript manager version, ChatGPT language/the
 Created by **dotKz**.
 
 - Discord: **kz.kz**
-- GitHub issues: [support / bug reports](https://github.com/dotKz/chatgpt-cleaner/issues)
+- Fork maintenance and issues: [ArielRSousa/chatgpt-cleaner](https://github.com/ArielRSousa/chatgpt-cleaner/issues)
 
 ## License
 
