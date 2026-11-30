@@ -35,11 +35,13 @@ Search and filter conversations, review the selected chats, then archive, restor
 
 To delete chats from one project, choose **In projects / Em projetos** in the first filter, choose the project in the second filter, then select the visible chats and click **Delete / Eliminar**. The confirmation names the project. Switching projects clears the previous selection, and deletion with a project filter only targets chats from that project. The project itself is not deleted. Use **Active / Ativos** and **Archives / Arquivados** to review each set separately.
 
+![Illustrative project filter showing named projects and chats from one selected project](docs/screenshots/chats-project-filter.svg)
+
 The project dropdown loads names from ChatGPT's project sidebar API. If that list is empty, the script discovers project IDs from conversations and requests each project's details to show its name. An abbreviated ID remains visible only if the detail request cannot resolve the name. Scrolling inside the dropdown keeps it open.
 
 ## Images module (this fork)
 
-Version 1.3.0 provides API-based image management inside the **Images / Imagens** tab.
+The **Images / Imagens** tab provides API-based image management.
 
 The pictures below are **illustrative examples with fictional filenames and artwork**; they do not show a real account.
 
@@ -158,7 +160,7 @@ When installed through the raw `.user.js` URL, your userscript manager can use t
 Every public release increments the userscript `@version`, for example:
 
 ```text
-1.2.0 → 1.2.1 → 1.2.2 → 1.3.0
+1.4.0 → 1.4.1 → 1.4.2
 ```
 
 This project follows [Semantic Versioning](https://semver.org/).
@@ -171,6 +173,8 @@ chatgpt-cleaner/
 ├── README.md
 ├── README.fr.md
 ├── CHANGELOG.md
+├── package.json
+├── test/
 ├── CONTRIBUTING.md
 ├── SECURITY.md
 ├── LICENSE
