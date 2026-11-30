@@ -205,11 +205,11 @@ Bug reports and focused improvements are welcome. Please read [`CONTRIBUTING.md`
 
 For bugs, include your browser, userscript manager version, ChatGPT language/theme, console errors if relevant, and clear reproduction steps. **Never include access tokens, cookies or private conversation content.**
 
-## Author
+## Credits
 
-Created by **dotKz**.
+Original project: **dotKz**. Fork contributor and maintainer: **[@ArielRSousa](https://github.com/ArielRSousa)**, who added the Space image tools and project-filter improvements.
 
-- Discord: **kz.kz**
+- Original author's Discord: **kz.kz**
 - Fork maintenance and issues: [ArielRSousa/chatgpt-cleaner](https://github.com/ArielRSousa/chatgpt-cleaner/issues)
 
 ## License

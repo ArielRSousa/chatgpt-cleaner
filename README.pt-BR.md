@@ -175,7 +175,7 @@ Relatos de erros e melhorias são bem-vindos. Leia [`CONTRIBUTING.md`](CONTRIBUT
 
 ## Créditos
 
-Projeto original criado por **dotKz**. Fork e manutenção: **ArielRSousa**.
+Projeto original criado por **dotKz**. Contribuidor e mantenedor do fork: **[@ArielRSousa](https://github.com/ArielRSousa)**, responsável pelas ferramentas de imagens do Espaço e melhorias no filtro de projetos.
 
 - Discord do autor original: **kz.kz**
 - Problemas e sugestões para este fork: [ArielRSousa/chatgpt-cleaner](https://github.com/ArielRSousa/chatgpt-cleaner/issues)

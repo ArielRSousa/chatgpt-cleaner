@@ -91,11 +91,11 @@ Première version publique :
 - 15 langues ;
 - optimisations pour les gros historiques.
 
-## Auteur
+## Crédits
 
-Créé par **dotKz**.
+Projet original : **dotKz**. Contributeur et mainteneur du fork : **[@ArielRSousa](https://github.com/ArielRSousa)**, avec les outils pour les images de l'Espace et les améliorations du filtre par projet.
 
-- Discord : **kz.kz**
+- Discord de l'auteur original : **kz.kz**
 - Support / bugs pour ce fork : [GitHub Issues](https://github.com/ArielRSousa/chatgpt-cleaner/issues)
 
 ## Licence
