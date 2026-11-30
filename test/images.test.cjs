@@ -3,104 +3,134 @@ const assert = require('node:assert/strict');
 const { JSDOM } = require('jsdom');
 const { readFileSync } = require('node:fs');
 const source = readFileSync(require('node:path').join(__dirname, '../chatgpt-cleaner.user.js'), 'utf8');
-
-function fixture({ count = 3, path = '/space?category=images', confirm = true, dialog = true } = {}) {
-  const dom = new JSDOM('<!doctype html><html lang="pt"><body><main><div id="rows"></div><button id="delete">Excluir</button></main></body></html>', { url: `https://chatgpt.com${path}`, runScripts: 'outside-only' });
-  const w = dom.window;
-  const doc = w.document;
-  Object.defineProperty(doc, 'scrollingElement', { value:doc.documentElement });
-  const requests = [], batches = [];
-  w.matchMedia = () => ({matches:false});
-  Object.defineProperty(w.HTMLElement.prototype, 'innerText', { get() { return this.textContent; } });
-  w.HTMLElement.prototype.getClientRects = function () { return this.isConnected && !this.hidden && this.style.display !== 'none' ? [{}] : []; };
-  w.HTMLElement.prototype.scrollIntoView = function () {};
-  const setTimeout = w.setTimeout.bind(w);
-  w.setTimeout = (fn, delay) => setTimeout(fn, Math.min(delay, 1));
+const image = (n, extra = {}) => ({ id:`libfile_test${n}`, file_id:`file-${n}`, file_name:`Image ${n}.png`, library_file_category:'image', access_kind:'owned', mime_type:'image/png', ...extra });
+function fixture({ pages, confirm = true, metadata, deletion, listing, path = '/', onRequest } = {}) {
+  const dom = new JSDOM('<!doctype html><html lang="pt" data-theme-account-id="personal"><body></body></html>', { url:`https://chatgpt.com${path}`, runScripts:'outside-only' });
+  const w = dom.window, doc = w.document, calls = [];
+  w.matchMedia = () => ({ matches:false });
   w.confirm = () => confirm;
-  w.console.warn = () => {};
-  w.fetch = async url => { requests.push(url); return {ok:true,json:async()=>url.includes('/auth/') ? {accessToken:'test-only'} : {items:[],total:0}}; };
-  function addRows(n) {
-    for (let i = 0; i < n; i++) {
-      const row = doc.createElement('div'); row.className = 'image-row';
-      row.innerHTML = `<input type="checkbox"><span>picture-${doc.querySelectorAll('.image-row').length}.png</span>`;
-      doc.querySelector('#rows').append(row);
+  w.console.error = () => {};
+  let clock = Date.now(), userId = 'test-user';
+  w.Date.now = () => clock;
+  const nativeTimeout = w.setTimeout.bind(w);
+  w.setTimeout = (fn, ms) => nativeTimeout(() => { if(ms < 10000) clock += ms; fn(); }, ms < 10000 ? 1 : ms);
+  const all = (pages || [{items:[image(1),image(2),image(3)],cursor:null}]).flatMap(page=>page.items || []);
+  const reply = (data, status = 200) => ({ ok:status>=200&&status<300, status, headers:{get:()=>null}, text:async()=>JSON.stringify(data), json:async()=>data });
+  w.fetch = async (url, options = {}) => {
+    calls.push({url,method:options.method || 'GET',body:options.body ? JSON.parse(options.body) : undefined});
+    onRequest?.(url,options,w);
+    if (url === '/api/auth/session') return reply({accessToken:'test-only-token',user:{id:userId}});
+    if (url === '/backend-api/files/library') {
+      if (listing) return listing(options,reply);
+      const cursor = JSON.parse(options.body).cursor;
+      const list = pages || [{items:all,cursor:null}];
+      const index = cursor === null ? 0 : list.findIndex(page=>page.cursor===cursor)+1;
+      return reply(list[index]);
     }
-  }
-  addRows(count);
-  doc.querySelector('#delete').onclick = () => {
-    const rows = [...doc.querySelectorAll('.image-row')].filter(row=>row.querySelector('input').checked);
-    batches.push(rows.length);
-    if (!dialog) { rows.forEach(row=>row.remove()); return; }
-    const modal = doc.createElement('div'); modal.setAttribute('role','dialog');
-    modal.innerHTML = '<p>Excluir imagens?</p><button>Excluir</button>';
-    modal.querySelector('button').onclick = () => { rows.forEach(row=>row.remove()); modal.remove(); };
-    doc.body.append(modal);
+    if (url.startsWith('/backend-api/files/library/files/')) {
+      const id = url.split('/').at(-1).split('?')[0];
+      if (options.method === 'DELETE') return deletion ? deletion(id,options,reply) : reply({success:true});
+      return reply(metadata ? metadata(id) : all.find(file=>file.id===id));
+    }
+    if (url.startsWith('/backend-api/')) return reply({items:[],total:0});
+    throw new Error('Unexpected request: '+url);
   };
   w.eval(source);
-  return { dom,w,doc,requests,batches,addRows, async run(n) {
-    doc.querySelector('[data-image-quantity]').value = n;
-    await doc.querySelector('[data-image-start]').onclick();
-  }};
+  const get = selector => doc.querySelector(selector);
+  async function ready() {
+    for(let n=0;n<200;n++) {
+      if (!get('[data-image-scan]').disabled) return;
+      await new Promise(resolve=>setTimeout(resolve,1));
+    }
+    throw new Error('Scan did not finish');
+  }
+  return {dom,w,doc,calls,get,ready,setUser(id){userId=id;}, async scan() {
+    get('[data-view="images"]').click(); await ready();
+  }, pick(n) {get('[data-image-quantity]').value=n; get('[data-image-pick]').click();}, async run(){await get('[data-image-start]').onclick();},
+    deletes:()=>calls.filter(call=>call.method==='DELETE'), status:()=>get('[data-image-status]').textContent };
 }
 
-test('Space Images opens the integrated module without reading chat session', async () => {
-  const f = fixture();
-  try {
-    assert.equal(f.doc.querySelector('#cclean-root').dataset.module, 'images');
-    assert.equal(f.doc.querySelector('[data-image-tab]').textContent, 'Imagens');
-    assert.equal(f.doc.querySelector('#cclean-images').hidden, false);
-    assert.deepEqual(f.requests, []);
-  } finally { f.dom.window.close(); }
+test('scans images by API from a chat page without DOM or Space navigation', async () => {
+  const f=fixture(); try {
+    await f.scan(); assert.equal(f.w.location.pathname,'/');
+    assert.equal(f.get('[data-image-list]').children.length,3);
+    const call=f.calls.find(call=>call.url==='/backend-api/files/library');
+    assert.deepEqual(call.body.categories,['image']); assert.equal(call.body.include_saved_entities,false);
+    assert.equal(f.get('[data-image-start]').disabled,true);
+  } finally {f.dom.window.close();}
 });
-test('deletes exactly requested total across bounded batches', async () => {
-  const f = fixture({count:35});
-  try { await f.run(30); assert.deepEqual(f.batches,[25,5]); assert.equal(f.doc.querySelectorAll('.image-row').length,5); assert.match(f.doc.querySelector('[data-image-status]').textContent,/30 imagens removidas/); }
-  finally { f.dom.window.close(); }
+test('opens image module directly on Space images', async () => {
+  const f=fixture({path:'/space?category=images'}); try {
+    await f.ready(); assert.equal(f.get('#cclean-root').dataset.module,'images');
+    assert.equal(f.get('[data-image-list]').children.length,3);
+    assert.equal(f.calls.some(c=>c.url.startsWith('/backend-api/conversations')),false);
+  } finally {f.dom.window.close();}
 });
-test('cancelled confirmation and invalid quantities never delete', async () => {
-  const f = fixture({confirm:false});
-  try { await f.run(2); await f.run(0); await f.run(1.5); assert.deepEqual(f.batches,[]); }
-  finally { f.dom.window.close(); }
+test('paginates, deduplicates, and excludes non-owned and non-image files', async () => {
+  const f=fixture({pages:[{items:[image(1),image(2,{access_kind:'shared'}),image(3,{library_file_category:'text'}),image(4,{id:'external-drive:file:4'})],cursor:'next'},{items:[image(1),image(5),image(6,{trashed_at:'2026-01-01'}),image(7,{saved_entity:{}}),image(8,{mime_type:'application/pdf'})],cursor:null}]});
+  try {await f.scan(); assert.equal(f.get('[data-image-list]').children.length,2); assert.equal(f.calls.filter(c=>c.url==='/backend-api/files/library').length,2);}
+  finally {f.dom.window.close();}
 });
-test('rejects preselected items that are not image rows', async () => {
-  const f = fixture();
-  try {
-    const other = f.doc.createElement('input'); other.type='checkbox'; other.checked=true;
-    f.doc.body.append(other);
-    await f.run(2);
-    assert.deepEqual(f.batches,[]);
-    assert.match(f.doc.querySelector('[data-image-status]').textContent,/seleção fora/);
-  } finally { f.dom.window.close(); }
+test('selection respects quantity and deletion uses confirmed soft-delete contract', async () => {
+  const f=fixture(); try {
+    await f.scan(); f.pick(2); await f.run();
+    assert.equal(f.deletes().length,2);
+    assert.ok(f.deletes().every(c=>new URL(c.url,'https://chatgpt.com').searchParams.get('soft_delete')==='true'));
+    assert.equal(f.get('[data-image-list]').children.length,1);
+    assert.match(f.status(),/2 imagens enviadas/);
+  } finally {f.dom.window.close();}
 });
-test('Stop prevents delete requests while selecting', async () => {
-  const f = fixture();
-  try {
-    f.doc.querySelector('.image-row input').addEventListener('click',()=>f.doc.querySelector('[data-image-stop]').click());
-    await f.run(3); assert.deepEqual(f.batches,[]);
-    assert.equal(f.doc.querySelector('[data-image-start]').disabled,false);
-  } finally { f.dom.window.close(); }
+test('cancelled confirmation never deletes', async () => {
+  const f=fixture({confirm:false}); try {await f.scan();f.pick(2);await f.run();assert.equal(f.deletes().length,0);} finally {f.dom.window.close();}
 });
-test('scrolling loads more image rows between batches', async () => {
-  const f = fixture({count:2});
-  try {
-    const scroll = f.doc.documentElement;
-    let added = false;
-    scroll.addEventListener('scroll',()=> { if(!added) {added=true; f.addRows(3);} });
-    await f.run(5); assert.deepEqual(f.batches,[2,3]);
-  } finally { f.dom.window.close(); }
+test('invalid quantities never select or delete', async () => {
+  const f=fixture();try {await f.scan();f.pick(0);await f.run();f.pick(1.5);await f.run();assert.equal(f.deletes().length,0);} finally {f.dom.window.close();}
 });
-test('leaving Images while selecting aborts before delete', async () => {
-  const f = fixture();
-  try {
-    f.doc.querySelector('.image-row input').addEventListener('click',()=>f.w.history.pushState({},'', '/space?category=pages'));
-    await f.run(3); assert.deepEqual(f.batches,[]);
-  } finally { f.dom.window.close(); }
+test('metadata ownership is checked again before deletion', async () => {
+  const f=fixture({metadata:id=>image(1,{id,access_kind:'shared'})});
+  try {await f.scan();f.pick(1);await f.run();assert.equal(f.deletes().length,0);assert.match(f.status(),/não é mais uma imagem própria/);}finally {f.dom.window.close();}
 });
-test('other Space categories cannot start image deletion', async () => {
-  const f = fixture({path:'/space?category=pages'});
-  try {
-    f.doc.querySelector('[data-view="images"]').click();
-    assert.equal(f.doc.querySelector('[data-image-start]').disabled,true);
-    await f.run(1); assert.deepEqual(f.batches,[]);
-  } finally { f.dom.window.close(); }
+test('changing workspace after scan prevents deletion', async () => {
+  const f=fixture();try {await f.scan();f.pick(1);f.doc.documentElement.setAttribute('data-theme-account-id','other');await f.run();assert.equal(f.deletes().length,0);}finally {f.dom.window.close();}
+});
+test('changing signed-in user after scan prevents deletion', async () => {
+  const f=fixture();try {await f.scan();f.pick(1);f.setUser('another-user');await f.run();assert.equal(f.deletes().length,0);}finally {f.dom.window.close();}
+});
+test('failed or ambiguous DELETE stops queue without retries or counting success', async () => {
+  const f=fixture({deletion:()=>{throw new Error('Network failure');}});
+  try {await f.scan();f.pick(3);await f.run();assert.equal(f.deletes().length,1);assert.match(f.status(),/0 exclusões confirmadas/);assert.equal(f.get('[data-image-start]').disabled,true);}finally {f.dom.window.close();}
+});
+test('HTTP success without success:true is not counted as deletion', async () => {
+  const f=fixture({deletion:(id,opt,reply)=>reply({success:false})});try {await f.scan();f.pick(2);await f.run();assert.equal(f.deletes().length,1);assert.match(f.status(),/0 exclusões confirmadas/);}finally {f.dom.window.close();}
+});
+test('Stop during an in-flight deletion permits only that request to finish', async () => {
+  let f;
+  f=fixture({deletion:(id,opt,reply)=>{f.get('[data-image-stop]').click();return reply({success:true});}});
+  try {await f.scan();f.pick(3);await f.run();assert.equal(f.deletes().length,1);assert.match(f.status(),/1 exclusões confirmadas/);}finally {f.dom.window.close();}
+});
+test('malformed list response keeps deletion disabled', async () => {
+  const f=fixture({pages:[{items:[image(1)]}]});try {await f.scan();f.pick(1);await f.run();assert.equal(f.deletes().length,0);assert.equal(f.get('[data-image-start]').disabled,true);assert.match(f.status(),/formato da biblioteca mudou/);}finally {f.dom.window.close();}
+});
+test('repeated pagination cursor fails closed', async () => {
+  const f=fixture({pages:[{items:[image(1)],cursor:'same'},{items:[image(2)],cursor:'same'}]});try {await f.scan();assert.equal(f.get('[data-image-start]').disabled,true);assert.match(f.status(),/repetido/);}finally {f.dom.window.close();}
+});
+test('clear selection and individual checkbox changes update exact delete targets', async () => {
+  const f=fixture();try {
+    await f.scan();f.pick(3);f.get('[data-image-clear]').click();
+    assert.equal(f.get('[data-image-start]').disabled,true);
+    f.get('[data-image-list] input').click();await f.run();assert.equal(f.deletes().length,1);assert.match(f.deletes()[0].url,/libfile_test1\?/);
+  }finally {f.dom.window.close();}
+});
+
+test('HTTP 429 on a read is retried, without issuing deletions', async () => {
+  let attempts=0;
+  const f=fixture({listing:(opt,reply)=>++attempts===1 ? reply({},429) : reply({items:[image(1)],cursor:null})});
+  try {await f.scan();assert.equal(attempts,2);assert.equal(f.get('[data-image-list]').children.length,1);assert.equal(f.deletes().length,0);}finally {f.dom.window.close();}
+});
+test('a second-page failure does not enable deletion of partial results', async () => {
+  const f=fixture({listing:(opt,reply)=>JSON.parse(opt.body).cursor===null ? reply({items:[image(1)],cursor:'next'}) : reply({},500)});
+  try {await f.scan();f.pick(1);await f.run();assert.equal(f.deletes().length,0);assert.match(f.status(),/HTTP 500/);}finally {f.dom.window.close();}
+});
+test('Space page is not required even after SPA navigation', async () => {
+  const f=fixture();try {await f.scan();f.pick(1);f.w.history.pushState({},'', '/c/current-chat');await f.run();assert.equal(f.deletes().length,1);}finally {f.dom.window.close();}
 });

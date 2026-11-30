@@ -27,17 +27,25 @@ ChatGPT Cleaner adds a compact conversation manager directly to the ChatGPT web 
 
 ## Images module (this fork)
 
-Version 1.1.0 adds an **Images / Imagens** tab inside the existing Cleaner panel.
+Version 1.2.0 adds API-based image management inside the **Images / Imagens** tab.
 
-1. Open the Images tab, then **Open Space images** (`https://chatgpt.com/space?category=images`).
-2. Use Space's **list view** so each image has a checkbox and filename.
-3. Enter the **total** number of images to remove and press **Start deletion**.
-4. Review the confirmation. The module selects up to 25 images per batch and scrolls between batches to load more until it reaches the total or cannot find additional images.
-5. **Stop** cancels the remaining work. Requests already submitted may still finish.
+1. Open the Cleaner panel from any signed-in ChatGPT page and select **Images**. It loads the image list automatically; **Load images** refreshes it.
+2. Enter a positive quantity and choose **Select quantity**, or check individual filenames in the preview.
+3. Review the selected files and press **Delete selected**. Confirm the count.
+4. The queue rechecks each file's metadata and moves it to Space Trash with `soft_delete=true`. It does not delete chats or empty Trash.
+5. **Stop** ends remaining work. A deletion already sent may still complete. Refresh the list after interruption or a network error before trying again.
 
-The image module uses the page controls, not the conversation API. It refuses to start outside the Images category, stops on navigation, and does not permit chat mutations while image deletion is running. It does not delete chats. Page selector changes or a virtualized row being reused can stop a run; check the status before restarting. Review any existing page selection before starting. Deletion may be permanent.
+The Space page does not need to be open and no DOM selection or scrolling is used. Keep the current signed-in ChatGPT tab open; other tabs can be used while the queue runs. Closing the tab ends the script and loses the queue. Browsers may slow background tabs, so this is not a persistent background service.
 
-Opening Space Images selects this module by default and skips loading conversation history. On other pages the normal chat manager remains available. Disable the old standalone image-deletion userscript to avoid duplicate controls.
+Only native library files explicitly classified as owned images are eligible. Shared files, external provider files, trashed files, saved entities, pages and other artifact types are excluded. Results are deduplicated and deletion stays disabled until all pagination completes. Account/workspace changes and metadata mismatches stop deletion. Failed or ambiguous DELETE requests are not automatically retried.
+
+### API compatibility and validation
+
+The endpoint shapes were inspected in ChatGPT's public client code on 2026-11-30. Listing uses `POST /backend-api/files/library` with an image category and cursor; deletion uses `DELETE /backend-api/files/library/files/{id}` with `soft_delete=true`, following Space's ordinary delete operation. These internal APIs can change. A changed response schema fails closed.
+
+API behavior is covered by mocked DOM/network tests, and the panel was checked in a local browser fixture. Live authenticated scanning and deletion have not been verified with this release. Tokens are kept in memory and sent only to the current ChatGPT origin; no credentials are stored or exported.
+
+Disable the old standalone image-deletion userscript to avoid duplicate controls.
 
 ### Development checks
 
@@ -46,8 +54,6 @@ npm ci
 npm run check
 npm test
 ```
-
-Tests simulate page selection, confirmation, batch boundaries, scroll loading, stopping, and navigation in jsdom. They do not delete account data. The integrated layout was checked in a browser against a local fixture; live account deletion has not been tested.
 
 ## Features
 

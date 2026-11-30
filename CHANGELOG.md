@@ -5,6 +5,15 @@ All notable changes to **ChatGPT Cleaner** will be documented in this file.
 The project follows [Semantic Versioning](https://semver.org/).
 
 
+## 1.2.0 — 2026-11-30
+
+- Replace image DOM automation with cursor-based library API scanning from any ChatGPT page.
+- Add filename preview, selection by quantity, individual selection and clear selection.
+- Follow Space's soft-delete operation; never delete chats or empty Trash.
+- Revalidate ownership/category and session/workspace before deleting; stop on ambiguous results.
+- Add request timeouts, read-only rate-limit retries and explicit partial-scan errors.
+- Replace DOM automation tests with API workflow tests.
+
 ## 1.1.0 — 2026-11-30
 
 - Add an Images tab using the existing Cleaner panel styles.

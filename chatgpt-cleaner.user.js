@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         ChatGPT Cleaner
 // @namespace    https://github.com/ArielRSousa/chatgpt-cleaner
-// @version      1.1.0
-// @description  Manage, filter, archive, restore and bulk-delete ChatGPT conversations from a native-style panel.
+// @version      1.2.0
+// @description  Manage chats and Space images: filter, select and delete in batches from one native-style panel.
 // @author       dotKz
 // @license      MIT
 // @homepageURL  https://github.com/ArielRSousa/chatgpt-cleaner
@@ -701,16 +701,24 @@
       #cclean-root .cc-images{padding:18px;overflow:auto;flex:1;min-height:0}
       #cclean-root .cc-image-heading{display:flex;align-items:center;gap:8px;font-size:14px}
       #cclean-root .cc-image-heading svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6}
-      #cclean-root .cc-images p{font-size:12px;line-height:1.6;color:var(--muted);margin:12px 0}
-      #cclean-root .cc-image-link{display:inline-block;color:var(--text);font-size:12px;text-decoration:underline;text-underline-offset:3px;margin-bottom:20px}
+      #cclean-root .cc-images p{font-size:12px;line-height:1.5;color:var(--muted);margin:10px 0}
+      #cclean-root .cc-image-link{display:inline-block;color:var(--text);font-size:12px;text-decoration:underline;text-underline-offset:3px;margin-bottom:12px}
       #cclean-root .cc-image-field{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:13px;color:var(--text)}
       #cclean-root .cc-image-field input{box-sizing:border-box;width:88px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--text);padding:9px;font:inherit}
-      #cclean-root .cc-image-actions{display:flex;gap:8px;margin-top:22px}
+      #cclean-root .cc-image-actions{display:flex;gap:8px;margin-top:12px}
       #cclean-root .cc-image-actions button{appearance:none;cursor:pointer;border:1px solid var(--line);border-radius:9px;padding:10px 14px;color:var(--text);background:var(--surface2);font:inherit;font-size:12px}
       #cclean-root .cc-image-actions .cc-image-start{background:#a32d37;color:white;border-color:#a32d37;flex:1}
       #cclean-root .cc-image-actions button:disabled{opacity:.45;cursor:not-allowed}
       #cclean-root .cc-image-status{padding:12px;border:1px solid var(--line);border-radius:9px;overflow-wrap:anywhere;white-space:pre-line}
       #cclean-root .cc-images .cc-image-warning{font-size:11px}
+      #cclean-root .cc-images{scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+      #cclean-root[data-theme="dark"] .cc-images{color-scheme:dark}
+      #cclean-root .cc-image-selection{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:16px 0 8px;font-size:11px;color:var(--muted)}
+      #cclean-root .cc-image-selection button{appearance:none;background:none;border:0;color:var(--muted);font:inherit;cursor:pointer;text-decoration:underline}
+      #cclean-root .cc-image-list{max-height:160px;overflow:auto;border-top:1px solid var(--line)}
+      #cclean-root .cc-image-row{display:flex;align-items:center;gap:10px;padding:10px 3px;border-bottom:1px solid var(--line);color:var(--text);font-size:12px;cursor:pointer}
+      #cclean-root .cc-image-row input{appearance:auto;flex-shrink:0;width:16px;height:16px;accent-color:#999}
+      #cclean-root .cc-image-row span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
       #cclean-root .cc-tab:disabled{opacity:.45;cursor:not-allowed}
 
       .cc-tabs{height:43px;padding:2px 13px 7px;display:flex;align-items:center;gap:3px;flex:0 0 auto}
@@ -875,6 +883,9 @@
           <a class="cc-image-link" href="/space?category=images" data-image-link></a>
           <label class="cc-image-field"><span data-image-quantity-label></span><input data-image-quantity type="number" min="1" step="1" value="25"></label>
           <p class="cc-image-hint" data-image-hint></p>
+          <div class="cc-image-actions"><button data-image-scan>Carregar imagens</button><button data-image-pick>Selecionar quantidade</button></div>
+          <div class="cc-image-selection"><span data-image-count></span><button data-image-clear>Limpar seleção</button></div>
+          <div class="cc-image-list" data-image-list></div>
           <div class="cc-image-actions"><button class="cc-image-start" data-image-start></button><button data-image-stop disabled></button></div>
           <p class="cc-image-status" data-image-status role="status" aria-live="polite"></p>
           <p class="cc-image-warning" data-image-warning></p>
@@ -1015,7 +1026,7 @@
     ui.root.querySelector('#cclean-images').hidden = !images;
     ui.root.querySelectorAll('.cc-tab').forEach(b => b.classList.toggle('active', b.dataset.view === view));
     closeMenu();
-    if (images) { imageModule?.refresh(); return; }
+    if (images) { imageModule?.open(); return; }
     state.view = view;
     renderLimit = CONFIG.RENDER_LIMIT;
     renderList();
@@ -1533,206 +1544,232 @@
     }
   }
 
+  // Space API contract observed in ChatGPT's public client on 2026-11-30.
+  // Only owned native images are eligible; deletion follows the client's soft-delete flow.
   function createImageModule() {
-    let running = false, stop = false;
-    const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
-    const validPage = () => location.pathname.replace(/\/$/, '') === '/space' &&
-      new URLSearchParams(location.search).get('category') === 'images';
-    const visible = el => el.isConnected && el.getClientRects().length > 0 &&
-      getComputedStyle(el).visibility !== 'hidden';
-    const enabled = el => !el.disabled && el.getAttribute('aria-disabled') !== 'true';
-    const selected = el => el.checked === true || el.getAttribute('aria-checked') === 'true' ||
-      el.getAttribute('data-state') === 'checked';
-    const checks = root => [...root.querySelectorAll('input[type="checkbox"], [role="checkbox"]')]
-      .filter(el => !panel.contains(el) && enabled(el) && (el.matches('[role="checkbox"]') || visible(el)) &&
-        !(el.tagName === 'INPUT' && el.closest('[role="checkbox"]')));
-    const dialogs = () => [...document.querySelectorAll('[role="dialog"], [role="alertdialog"], dialog[open]')].filter(el => !panel.contains(el) && visible(el));
-    const deleteButton = root => [...root.querySelectorAll('button, [role="button"]')]
-      .filter(el => !panel.contains(el) && visible(el) && enabled(el))
-      .find(el => /^(excluir|excluir(?:\s+\d+)?\s+(?:imagens|itens|arquivos)|delete|delete(?:\s+\d+)?\s+(?:images|items|files))(?:\s*\(\d+\))?$/i
-        .test((el.innerText || el.getAttribute('aria-label') || '').trim()));
-
-    // Só aceita caixas associadas a uma linha com nome de arquivo de imagem.
-    function rows() {
-      const found = [];
-      for (const box of checks(document)) {
-        let node = box.parentElement;
-        for (let depth = 0; node && depth < 9; depth++, node = node.parentElement) {
-          if (node === document.body || node === document.documentElement) break;
-          if (checks(node).length !== 1) break;
-          const text = node.innerText || '';
-          if (/\.(png|jpe?g|webp|gif|avif|bmp|svg|heic)(?=\s|$)/i.test(text) && visible(node)) {
-            found.push({ box, node });
-            break;
-          }
-        }
-      }
-      return found;
-    }
-    let listScroller = null;
-    function findScroller(anchor) {
-      for (let node = anchor?.parentElement; node; node = node.parentElement) {
-        if (/(auto|scroll)/.test(getComputedStyle(node).overflowY) && node.clientHeight > 0)
-          return node;
-      }
-      if (listScroller?.isConnected && visible(listScroller)) return listScroller;
-      const candidates = [...document.querySelectorAll('main, main *, [role="main"], [role="main"] *')]
-        .filter(node => !panel.contains(node) && visible(node) && node.clientHeight > 150 &&
-          node.scrollHeight > node.clientHeight + 2 && /(auto|scroll)/.test(getComputedStyle(node).overflowY));
-      candidates.sort((a, b) => b.clientHeight * b.clientWidth - a.clientHeight * a.clientWidth);
-      return candidates[0] || document.scrollingElement;
-    }
-    async function loadMore(removed, target) {
-      // Avança em passos para também funcionar com listas virtualizadas.
-      // Só rola entre lotes, nunca enquanto aguarda uma exclusão.
-      const deadline = Date.now() + 30000;
-      let bottomTries = 0;
-      while (Date.now() < deadline) {
-        if (stop || !validPage()) throw new Error('Interrompido.');
-        if (dialogs().length) throw new Error('Feche o diálogo aberto antes de continuar.');
-        if (rows().length) return true;
-        const scroller = findScroller();
-        if (!scroller) return false;
-        listScroller = scroller;
-        status.textContent = `${removed}/${target} removidas. Rolando para carregar mais imagens…`;
-        const previousHeight = scroller.scrollHeight;
-        const previousTop = scroller.scrollTop;
-        scroller.scrollTop = previousTop + Math.max(300, scroller.clientHeight * 0.8);
-        // Reavisa os observadores mesmo quando a lista já está no final.
-        scroller.dispatchEvent(new Event('scroll', { bubbles: true }));
-        for (let i = 0; i < 8; i++) {
-          await delay(250);
-          if (stop || !validPage()) throw new Error('Interrompido.');
-          if (rows().length) return true;
-        }
-        const atBottom = scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 4;
-        bottomTries = atBottom && scroller.scrollHeight === previousHeight ? bottomTries + 1 : 0;
-        if (bottomTries >= 5) return false;
-      }
-      return false;
-    }
-    const panel = ui.root;
-    const section = panel.querySelector('#cclean-images');
-    const quantity = section.querySelector('[data-image-quantity]');
-    const start = section.querySelector('[data-image-start]');
-    const cancel = section.querySelector('[data-image-stop]');
-    const status = section.querySelector('[data-image-status]');
+    const section = ui.root.querySelector('#cclean-images');
+    const get = selector => section.querySelector(selector);
+    const quantity = get('[data-image-quantity]');
+    const start = get('[data-image-start]');
+    const stopButton = get('[data-image-stop]');
+    const scanButton = get('[data-image-scan]');
+    const pickButton = get('[data-image-pick]');
+    const clearButton = get('[data-image-clear]');
+    const list = get('[data-image-list]');
+    const status = get('[data-image-status]');
     const pt = localeKey === 'pt';
-    section.querySelector('[data-image-title]').textContent = pt ? 'Excluir imagens em lotes' : 'Delete images in batches';
-    section.querySelector('[data-image-help]').textContent = pt ? 'Escolha quantas imagens remover. O painel seleciona e exclui em lotes de até 25, carregando mais imagens ao rolar.' : 'Choose how many images to remove. The panel deletes up to 25 per batch and scrolls to load more.';
-    section.querySelector('[data-image-link]').textContent = pt ? 'Abrir imagens do Espaço ↗' : 'Open Space images ↗';
-    section.querySelector('[data-image-quantity-label]').textContent = pt ? 'Quantidade total' : 'Total images';
-    section.querySelector('[data-image-hint]').textContent = pt ? 'Use a visualização em lista na página de imagens.' : 'Use list view on the images page.';
-    section.querySelector('[data-image-warning]').textContent = pt ? 'A exclusão pode ser permanente. Parar não desfaz exclusões já enviadas.' : 'Deletion may be permanent. Stop cannot undo requests already sent.';
-    panel.querySelector('[data-image-tab]').textContent = pt ? 'Imagens' : 'Images';
-    start.textContent = pt ? 'Iniciar exclusão' : 'Start deletion';
-    cancel.textContent = pt ? 'Parar' : 'Stop';
-    cancel.onclick = () => { stop = true; status.textContent = pt ? 'Parando. Uma exclusão já enviada pode ser concluída.' : 'Stopping. An already submitted deletion may finish.'; };
-    function busy(value) {
-      quantity.disabled = value;
-      cancel.disabled = !value;
-      start.disabled = value || !validPage();
-      section.querySelector('[data-image-link]').setAttribute('aria-disabled', String(value));
-      panel.querySelectorAll('.cc-tab').forEach(button => { button.disabled = value; });
-    }
-    section.querySelector('[data-image-link]').onclick = event => { if (running) event.preventDefault(); };
-
-    async function waitFor(test, timeout = 15000) {
-      const end = Date.now() + timeout;
-      while (Date.now() < end) {
-        if (stop || !validPage()) throw new Error('Interrompido.');
-        const value = test();
-        if (value) return value;
-        await delay(250);
-      }
-      throw new Error('A página não respondeu como esperado. Execução interrompida.');
-    }
-
-    start.onclick = async () => {
-      if (running || mutating || !validPage()) return;
-      if (dialogs().length) { status.textContent = 'Feche os diálogos antes de iniciar.'; return; }
-      const target = Number(quantity.value);
-      if (!Number.isSafeInteger(target) || target < 1) {
-        status.textContent = 'Digite uma quantidade inteira maior que zero.';
-        quantity.focus();
-        return;
-      }
-      if (!confirm(`Excluir até ${target} imagens? O script rolará a lista para carregar mais imagens, parará ao atingir esse total e confirmará os diálogos de exclusão. A exclusão pode ser permanente.`)) return;
-      running = true; stop = false; busy(true);
-      let batches = 0, removed = 0;
-      try {
-        while (!stop && validPage() && removed < target) {
-          if (!rows().length && !await loadMore(removed, target)) {
-            status.textContent = `${removed}/${target} removidas. Não encontrei mais imagens após tentar rolar e aguardar o carregamento. Se ainda houver imagens, confira o modo lista ou reinicie.`;
-            break;
-          }
-          const batch = rows().slice(0, Math.min(25, target - removed));
-          if (!batch.length) {
-            status.textContent = `${removed}/${target} removidas. Nenhuma outra imagem reconhecida na lista carregada. Use o modo lista ou carregue mais imagens e reinicie com a quantidade restante.`;
-            break;
-          }
-          listScroller = findScroller(batch[batch.length - 1].node);
-          // Não inclui caixas selecionadas fora das linhas reconhecidas.
-          const known = new Set(rows().map(row => row.box));
-          if (checks(document).some(box => selected(box) && !known.has(box)))
-            throw new Error('Há uma seleção fora das linhas reconhecidas. Limpe a seleção e reinicie.');
-          // Mantém o lote limitado mesmo se já havia várias imagens selecionadas.
-          const wanted = new Set(batch.map(row => row.box));
-          for (const box of checks(document).filter(selected)) {
-            if (!wanted.has(box)) { box.click(); await delay(100); }
-          }
-          for (const { box } of batch) {
-            if (stop || !validPage()) throw new Error('Interrompido.');
-            if (!box.isConnected) throw new Error('A lista mudou. Reinicie para reavaliar as imagens.');
-            if (!selected(box)) { box.click(); await delay(120); }
-          }
-          if (!batch.every(({ box }) => box.isConnected && selected(box)))
-            throw new Error('Não foi possível confirmar a seleção do lote.');
-          status.textContent = `${removed}/${target} removidas. Excluindo lote ${batches + 1} (${batch.length} imagens)…`;
-          const button = await waitFor(() => deleteButton(document));
-          const selectedNow = checks(document).filter(selected);
-          if (selectedNow.length !== batch.length || selectedNow.some(box => !wanted.has(box)))
-            throw new Error('A seleção mudou. Execução interrompida antes da exclusão.');
-          button.click();
-          // Aceita apenas um diálogo que tenha um botão explícito de exclusão.
-          await waitFor(() => dialogs().length || batch.every(({ box }) => !box.isConnected));
-          if (dialogs().length) {
-            const matches = dialogs().map(deleteButton).filter(Boolean);
-            if (matches.length !== 1) throw new Error('Confirmação não reconhecida. Confira o diálogo manualmente.');
-            if (stop || !validPage()) throw new Error('Interrompido.');
-            matches[0].click();
-          }
-          await waitFor(() => !dialogs().length && batch.every(({ node }) => !node.isConnected), 30000);
-          batches++;
-          removed += batch.length;
-          status.textContent = removed === target
-            ? `Concluído: ${removed} imagens removidas.`
-            : `${removed}/${target} removidas. Verificando próximas imagens…`;
-          await delay(1000);
-        }
-      } catch (error) {
-        status.textContent = error.message;
-        console.warn('[Excluir imagens]', error);
-      } finally {
-        running = false; busy(false);
-      }
+    const text = (portuguese, english) => pt ? portuguese : english;
+    let items = [], selected = new Set(), scanned = false, running = false, stopped = false;
+    let scanController = null, identity = null;
+    const accountId = () => document.documentElement.getAttribute('data-theme-account-id') || null;
+    const stoppedError = () => new Error(text('Interrompido.', 'Stopped.'));
+    const guard = () => {
+      if (stopped) throw stoppedError();
+      if (identity && accountId() !== identity.accountId)
+        throw new Error(text('A conta ou espaço de trabalho mudou. Atualize a lista.', 'Account or workspace changed. Reload the list.'));
     };
-    function refresh() {
-      if (running) return;
-      busy(false);
-      status.textContent = validPage()
-        ? (pt ? 'Pronto. Escolha a quantidade e inicie a exclusão.' : 'Ready. Choose a quantity and start deletion.')
-        : (pt ? 'Abra a página de imagens do Espaço para iniciar.' : 'Open the Space images page to start.');
+    const eligible = file => file && /^libfile_(?!fde)[a-zA-Z0-9_-]+$/.test(file.id || '') &&
+      file.access_kind === 'owned' && file.library_file_category === 'image' &&
+      !file.trashed_at && !file.is_deleted && !file.saved_entity &&
+      !['page', 'site', 'site_preview', 'app_block', 'saved_web_image'].includes(file.library_artifact_type) &&
+      (!file.mime_type || /^image\//i.test(file.mime_type));
+
+    async function pause(ms) {
+      const until = Date.now() + ms;
+      while (Date.now() < until) { guard(); await sleep(Math.min(200, until - Date.now())); }
+      guard();
     }
-    let previousPage = location.href;
-    setInterval(() => {
-      if (location.href === previousPage) return;
-      previousPage = location.href;
-      if (!validPage()) stop = true;
-      refresh();
-    }, 500);
-    refresh();
-    return { refresh, get running() { return running; } };
+
+    async function request(path, options = {}) {
+      if (!path.startsWith('/backend-api/files/library')) throw new Error('Invalid image API path');
+      for (let attempt = 0; attempt < 3; attempt++) {
+        guard();
+        const controller = new AbortController();
+        const abort = () => controller.abort();
+        const scanSignal = scanController?.signal;
+        scanSignal?.addEventListener('abort', abort, { once: true });
+        const timeout = setTimeout(abort, 30000);
+        let res, body;
+        try {
+          res = await fetch(path, {
+            credentials: 'include', cache: 'no-store', ...options, signal: controller.signal,
+            headers: {
+              Authorization: `Bearer ${identity.token}`,
+              ...(identity.accountId ? { 'ChatGPT-Account-ID': identity.accountId } : {}),
+              ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+            },
+          });
+          // Keep the timeout active until the body is consumed.
+          body = await res.text();
+        } catch (error) {
+          if (stopped && scanSignal) throw stoppedError();
+          throw new Error(text('Falha ou tempo esgotado na API. Atualize a lista antes de repetir a exclusão.', 'API request failed or timed out. Reload the list before retrying deletion.'));
+        } finally {
+          clearTimeout(timeout);
+          scanSignal?.removeEventListener('abort', abort);
+        }
+        // Never retry DELETE: an interrupted response does not prove the operation failed.
+        if (res.status === 429 && options.method !== 'DELETE' && attempt < 2) {
+          const header = res.headers.get('Retry-After');
+          const seconds = /^\d+$/.test(header || '') ? Number(header) : Math.max(0, (Date.parse(header) - Date.now()) / 1000);
+          const wait = Math.min(60000, Math.max(1000, (Number.isFinite(seconds) ? seconds * 1000 : 5000)));
+          status.textContent = text('Limite de requisições. Aguardando para tentar novamente…', 'Rate limit reached. Waiting before retry…');
+          await pause(wait);
+          continue;
+        }
+        if (!res.ok) throw new Error(`Images API: HTTP ${res.status}${res.status === 429 ? ' — aguarde antes de tentar novamente / wait before retrying' : ''}`);
+        try { return JSON.parse(body); }
+        catch { throw new Error(text('A API retornou uma resposta inválida.', 'The API returned an invalid response.')); }
+      }
+    }
+
+    async function getIdentity() {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 20000);
+      try {
+        const res = await fetch('/api/auth/session', { credentials: 'include', cache: 'no-store', signal: controller.signal });
+        if (!res.ok) throw new Error(`Session: HTTP ${res.status}`);
+        const data = await res.json();
+        if (!data.accessToken || !data.user?.id) throw new Error(text('Sessão não reconhecida. Entre novamente no ChatGPT.', 'Session not recognized. Sign in to ChatGPT again.'));
+        return { token: data.accessToken, userId: data.user.id, accountId: accountId() };
+      } finally { clearTimeout(timeout); }
+    }
+
+    function render() {
+      list.replaceChildren();
+      for (const file of items) {
+        const row = document.createElement('label');
+        row.className = 'cc-image-row';
+        const checkbox = document.createElement('input');
+        checkbox.type = 'checkbox'; checkbox.checked = selected.has(file.id); checkbox.disabled = running;
+        checkbox.dataset.imageId = file.id;
+        const name = document.createElement('span'); name.textContent = file.file_name || file.id;
+        name.title = name.textContent;
+        checkbox.onchange = () => {
+          if (running) return;
+          if (checkbox.checked) selected.add(file.id); else selected.delete(file.id);
+          sync();
+        };
+        row.append(checkbox, name); list.append(row);
+      }
+      sync();
+    }
+
+    function sync() {
+      quantity.disabled = running;
+      start.disabled = running || mutating || !scanned || !selected.size;
+      stopButton.disabled = !running;
+      scanButton.disabled = running;
+      pickButton.disabled = running || !scanned;
+      clearButton.disabled = running || !selected.size;
+      list.querySelectorAll('input').forEach(box => { box.disabled = running; });
+      get('[data-image-count]').textContent = text(`${items.length} imagens · ${selected.size} selecionadas`, `${items.length} images · ${selected.size} selected`);
+      ui.root.querySelectorAll('.cc-tab').forEach(button => { button.disabled = running; });
+    }
+
+    async function scan() {
+      if (running || mutating) return;
+      running = true; stopped = false; scanned = false; selected.clear(); items = []; render();
+      scanController = new AbortController();
+      status.textContent = text('Conectando à biblioteca…', 'Connecting to the library…');
+      try {
+        identity = await getIdentity(); guard();
+        const found = new Map(), cursors = new Set();
+        let cursor = null, complete = false;
+        for (let page = 0; page < 1000; page++) {
+          const data = await request('/backend-api/files/library', { method: 'POST', body: JSON.stringify({
+            cursor, limit: 50, categories: ['image'], include_hidden_files: false,
+            include_pages: false, include_saved_entities: false, include_sites: false, trashed_only: false,
+          }) });
+          guard();
+          if (!data || !Array.isArray(data.items) || !Object.prototype.hasOwnProperty.call(data, 'cursor'))
+            throw new Error(text('O formato da biblioteca mudou. Nenhuma exclusão foi liberada.', 'Library response format changed. Deletion remains disabled.'));
+          for (const file of data.items) if (eligible(file)) found.set(file.id, file);
+          items = [...found.values()]; render();
+          status.textContent = text(`Carregando imagens: ${items.length} encontradas…`, `Loading images: ${items.length} found…`);
+          if (data.cursor === null) { complete = true; break; }
+          if (typeof data.cursor !== 'string' || !data.cursor || cursors.has(data.cursor))
+            throw new Error(text('Cursor de paginação inválido ou repetido.', 'Invalid or repeated pagination cursor.'));
+          cursors.add(data.cursor); cursor = data.cursor;
+        }
+        if (!complete) throw new Error(text('Limite de paginação atingido. A lista não está completa.', 'Pagination limit reached. The list is incomplete.'));
+        scanned = true;
+        status.textContent = text('Lista carregada. Selecione as imagens pela quantidade ou marque os itens abaixo.', 'List loaded. Select a quantity or check individual images below.');
+      } catch (error) {
+        // Partial scans must never enable deletion.
+        scanned = false; selected.clear();
+        status.textContent = error.message;
+      } finally { scanController = null; running = false; render(); }
+    }
+
+    pickButton.onclick = () => {
+      if (running || !scanned) return;
+      const n = Number(quantity.value);
+      if (!Number.isSafeInteger(n) || n < 1) {
+        status.textContent = text('Digite uma quantidade inteira maior que zero.', 'Enter a positive whole number.'); return;
+      }
+      selected = new Set(items.slice(0, n).map(file => file.id)); render();
+      status.textContent = text(`${selected.size} imagens selecionadas. Confira os nomes antes de excluir.`, `${selected.size} images selected. Review their names before deleting.`);
+    };
+    clearButton.onclick = () => { if (!running) { selected.clear(); render(); } };
+    stopButton.onclick = () => {
+      stopped = true;
+      scanController?.abort();
+      status.textContent = text('Parando. Uma exclusão já enviada pode ser concluída.', 'Stopping. An already submitted deletion may finish.');
+    };
+    scanButton.onclick = scan;
+    start.onclick = async () => {
+      if (running || mutating || !scanned || !selected.size) return;
+      const targets = items.filter(file => selected.has(file.id)).map(file => ({ ...file }));
+      if (!targets.length || !targets.every(eligible)) return;
+      if (!window.confirm(text(`Enviar ${targets.length} imagens selecionadas para a lixeira do Espaço? Os chats não serão excluídos.`, `Move ${targets.length} selected images to Space Trash? Chats will not be deleted.`))) return;
+      running = true; stopped = false; sync();
+      let done = 0;
+      try {
+        guard();
+        const current = await getIdentity();
+        if (!identity || current.userId !== identity.userId || current.accountId !== identity.accountId)
+          throw new Error(text('A sessão mudou. Atualize a lista antes de excluir.', 'Session changed. Reload the list before deletion.'));
+        identity = current;
+        for (const file of targets) {
+          guard();
+          status.textContent = text(`Excluindo ${done + 1}/${targets.length}: ${file.file_name || file.id}`, `Deleting ${done + 1}/${targets.length}: ${file.file_name || file.id}`);
+          const path = `/backend-api/files/library/files/${encodeURIComponent(file.id)}`;
+          const fresh = await request(path);
+          guard();
+          if (!eligible(fresh) || fresh.id !== file.id)
+            throw new Error(text('O arquivo mudou ou não é mais uma imagem própria. Atualize a lista.', 'The file changed or is no longer an owned image. Reload the list.'));
+          const params = new URLSearchParams({ soft_delete: 'true', file_name: fresh.file_name || file.file_name || '' });
+          if (fresh.file_id) params.set('file_id', fresh.file_id);
+          if (fresh.directory_id) params.set('parent_directory_id', fresh.directory_id);
+          const result = await request(`${path}?${params}`, { method: 'DELETE' });
+          if (result?.success !== true) throw new Error(text('A API não confirmou a exclusão. Atualize a lista antes de repetir.', 'The API did not confirm deletion. Reload the list before retrying.'));
+          items = items.filter(item => item.id !== file.id); selected.delete(file.id); done++; render();
+          if (done < targets.length) await pause(350);
+        }
+        status.textContent = text(`Concluído: ${done} imagens enviadas para a lixeira.`, `Done: ${done} images moved to Trash.`);
+      } catch (error) {
+        // Refresh is required after interruption or an ambiguous network result.
+        scanned = false;
+        status.textContent = text(`${done} exclusões confirmadas. ${error.message} Atualize a lista para continuar.`, `${done} deletions confirmed. ${error.message} Reload the list to continue.`);
+      } finally { running = false; render(); }
+    };
+
+    get('[data-image-title]').textContent = text('Imagens do Espaço', 'Space images');
+    get('[data-image-help]').textContent = text('Carregue e selecione imagens pela API, sem abrir a página do Espaço nem rolar a lista.', 'Load and select images through the API, without opening Space or scrolling its page.');
+    get('[data-image-link]').textContent = text('Abrir imagens do Espaço ↗', 'Open Space images ↗');
+    get('[data-image-quantity-label]').textContent = text('Quantidade a selecionar', 'Quantity to select');
+    get('[data-image-hint]').textContent = text('Apenas imagens próprias. Arquivos compartilhados, páginas e outros tipos ficam fora.', 'Owned images only. Shared files, pages and other file types are excluded.');
+    get('[data-image-warning]').textContent = text('Mantenha uma aba do ChatGPT aberta e conectada. Pode usar outras abas enquanto a fila executa. Parar não desfaz requisições enviadas.', 'Keep a signed-in ChatGPT tab open. You may use other tabs while the queue runs. Stop cannot undo requests already submitted.');
+    ui.root.querySelector('[data-image-tab]').textContent = text('Imagens', 'Images');
+    start.textContent = text('Excluir selecionadas', 'Delete selected');
+    scanButton.textContent = text('Carregar imagens', 'Load images');
+    pickButton.textContent = text('Selecionar quantidade', 'Select quantity');
+    clearButton.textContent = text('Limpar seleção', 'Clear selection');
+    stopButton.textContent = text('Parar', 'Stop');
+    status.textContent = text('Abra a aba Imagens para carregar a biblioteca.', 'Open the Images tab to load the library.');
+    render();
+    return { refresh: scan, open: () => { if (!scanned) return scan(); }, get running() { return running; } };
   }
 
   async function init() {
