@@ -4,6 +4,12 @@ All notable changes to **ChatGPT Cleaner** will be documented in this file.
 
 The project follows [Semantic Versioning](https://semver.org/).
 
+## 1.4.2 — 2026-11-30
+
+- Keep the project filter menu open when its own list is scrolled.
+- Look up project details to replace abbreviated fallback IDs with project names.
+- Update an open project menu after names resolve while preserving its scroll position.
+
 ## 1.4.1 — 2026-11-30
 
 - Remove the extra Projects tab and use the existing project dropdown for scoped deletion.

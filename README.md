@@ -6,7 +6,7 @@
 
 Search, filter by project, archive, restore and clean up large ChatGPT histories from a compact UI designed to feel at home inside ChatGPT.
 
-[![Version](https://img.shields.io/badge/version-1.4.1-10a37f?style=flat-square)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.4.2-10a37f?style=flat-square)](CHANGELOG.md)
 [![Userscript](https://img.shields.io/badge/userscript-Violentmonkey%20%7C%20Tampermonkey-111111?style=flat-square)](#installation)
 [![License](https://img.shields.io/badge/license-MIT-blue?style=flat-square)](LICENSE)
 [![ChatGPT](https://img.shields.io/badge/ChatGPT-web-10a37f?style=flat-square)](https://chatgpt.com/)
@@ -35,7 +35,7 @@ Search and filter conversations, review the selected chats, then archive, restor
 
 To delete chats from one project, choose **In projects / Em projetos** in the first filter, choose the project in the second filter, then select the visible chats and click **Delete / Eliminar**. The confirmation names the project. Switching projects clears the previous selection, and deletion with a project filter only targets chats from that project. The project itself is not deleted. Use **Active / Ativos** and **Archives / Arquivados** to review each set separately.
 
-The project dropdown loads names from ChatGPT's project sidebar API. If that list is empty, IDs found in the conversation list still appear as fallback entries with shortened IDs; the module does not silently treat all project chats as one project.
+The project dropdown loads names from ChatGPT's project sidebar API. If that list is empty, the script discovers project IDs from conversations and requests each project's details to show its name. An abbreviated ID remains visible only if the detail request cannot resolve the name. Scrolling inside the dropdown keeps it open.
 
 ## Images module (this fork)
 
@@ -187,10 +187,10 @@ chatgpt-cleaner/
 
 ## Changelog
 
-### v1.4.1
+### v1.4.2
 
-- Use the existing project filter for scoped chat deletion and remove the extra Projects tab.
-- Load project names with the sidebar API parameters used by ChatGPT, with a fallback from conversation IDs.
+- Keep the project dropdown open while its list scrolls.
+- Resolve missing project names from project detail requests.
 
 See [`CHANGELOG.md`](CHANGELOG.md) for the full history.
 

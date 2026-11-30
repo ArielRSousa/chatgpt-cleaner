@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         ChatGPT Cleaner
 // @namespace    https://github.com/ArielRSousa/chatgpt-cleaner
-// @version      1.4.1
+// @version      1.4.2
 // @description  Manage chats and Space images: filter, select and delete in batches from one native-style panel.
 // @author       dotKz
 // @license      MIT
@@ -440,6 +440,26 @@
       catalog.set(chat.gizmo_id, { id: chat.gizmo_id, name });
     }
     return [...catalog.values()].sort((a, b) => a.name.localeCompare(b.name, localeTag, { sensitivity: 'base' }));
+  }
+
+  async function resolveProjectNames(projectList, generation) {
+    const unknown = projectList.filter(project => project.name === `${t('project')} (${project.id.slice(-8)})`);
+    let index = 0;
+    async function worker() {
+      while (index < unknown.length && generation === loadGeneration) {
+        const project = unknown[index++];
+        try {
+          const response = await apiFetch(`/backend-api/gizmos/${encodeURIComponent(project.id)}`);
+          if (!response.ok) continue;
+          const detail = extractProject(await response.json());
+          if (!detail || detail.id !== project.id || detail.name === t('unnamedProject')) continue;
+          project.name = detail.name;
+        } catch (error) {
+          console.warn('[ChatGPT Cleaner] Project name unavailable:', project.id, error);
+        }
+      }
+    }
+    await Promise.all(Array.from({ length: Math.min(4, unknown.length) }, () => worker()));
   }
 
   async function getAccessToken() {
@@ -1181,7 +1201,9 @@
     });
 
     window.addEventListener('resize', closeMenu, { passive: true });
-    window.addEventListener('scroll', closeMenu, { passive: true, capture: true });
+    window.addEventListener('scroll', event => {
+      if (!ui.menu.contains(event.target)) closeMenu();
+    }, { passive: true, capture: true });
 
     new MutationObserver(mutations => {
       syncTheme();
@@ -1568,6 +1590,23 @@
       renderLimit = CONFIG.RENDER_LIMIT;
       renderList();
       setToast(t('upToDate'), false, 1200);
+      void resolveProjectNames(projects, generation).then(() => {
+        if (generation !== loadGeneration) return;
+        const names = new Map(projects.map(project => [project.id, project.name]));
+        for (const chat of conversations) {
+          if (isProjectConversation(chat) && chat.project_name === `${t('project')} (${chat.gizmo_id.slice(-8)})`)
+            chat.project_name = names.get(chat.gizmo_id) || chat.project_name;
+        }
+        projects.sort((a, b) => a.name.localeCompare(b.name, localeTag, { sensitivity: 'base' }));
+        syncFilterLabels();
+        renderList();
+        if (openMenuType === 'project' && ui.menu.classList.contains('open')) {
+          const filter = ui.menu.querySelector('#cclean-project-search')?.value || '';
+          const position = ui.menu.querySelector('#cclean-project-list')?.scrollTop || 0;
+          renderProjectMenu(filter);
+          ui.menu.querySelector('#cclean-project-list').scrollTop = position;
+        }
+      });
     } catch (error) {
       console.error('[ChatGPT Cleaner]', error);
       setToast(`${t('error')} : ${error.message}`, false, 5000);
