@@ -13,7 +13,7 @@ Search, filter by project, archive, restore and clean up large ChatGPT histories
 
 [Install userscript](https://raw.githubusercontent.com/ArielRSousa/chatgpt-cleaner/main/chatgpt-cleaner.user.js) · [Report a bug](https://github.com/ArielRSousa/chatgpt-cleaner/issues/new?template=bug_report.yml) · [Request a feature](https://github.com/ArielRSousa/chatgpt-cleaner/issues/new?template=feature_request.yml)
 
-**English** · [Français](README.fr.md)
+**English** · [Français](README.fr.md) · [Português (Brasil)](README.pt-BR.md)
 
 </div>
 
@@ -172,6 +172,7 @@ chatgpt-cleaner/
 ├── chatgpt-cleaner.user.js
 ├── README.md
 ├── README.fr.md
+├── README.pt-BR.md
 ├── CHANGELOG.md
 ├── package.json
 ├── test/

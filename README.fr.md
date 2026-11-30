@@ -6,13 +6,13 @@
 
 Recherche, filtrage par projet, archivage, restauration et nettoyage de gros historiques depuis une interface compacte pensée pour s'intégrer naturellement à ChatGPT.
 
-[![Version](https://img.shields.io/badge/version-1.0.0-10a37f?style=flat-square)](#changelog)
-[![Userscript](https://img.shields.io/badge/userscript-Tampermonkey-111111?style=flat-square)](#installation)
+[![Version](https://img.shields.io/badge/version-1.4.2-10a37f?style=flat-square)](CHANGELOG.md)
+[![Userscript](https://img.shields.io/badge/userscript-Violentmonkey%20%7C%20Tampermonkey-111111?style=flat-square)](#installation)
 [![Licence](https://img.shields.io/badge/licence-MIT-blue?style=flat-square)](LICENSE)
 
-[Installer le userscript](https://raw.githubusercontent.com/dotKz/chatgpt-cleaner/main/chatgpt-cleaner.user.js) · [Signaler un bug](https://github.com/dotKz/chatgpt-cleaner/issues/new?template=bug_report.yml) · [Proposer une fonctionnalité](https://github.com/dotKz/chatgpt-cleaner/issues/new?template=feature_request.yml)
+[Installer le userscript](https://raw.githubusercontent.com/ArielRSousa/chatgpt-cleaner/main/chatgpt-cleaner.user.js) · [Signaler un bug](https://github.com/ArielRSousa/chatgpt-cleaner/issues/new?template=bug_report.yml) · [Proposer une fonctionnalité](https://github.com/ArielRSousa/chatgpt-cleaner/issues/new?template=feature_request.yml)
 
-[English](README.md) · **Français**
+[English](README.md) · **Français** · [Português (Brasil)](README.pt-BR.md)
 
 </div>
 
@@ -46,7 +46,7 @@ ChatGPT Cleaner ajoute un gestionnaire compact directement dans l'interface web 
 ## Installation
 
 1. Installe **Tampermonkey** dans ton navigateur.
-2. Ouvre le [userscript brut](https://raw.githubusercontent.com/dotKz/chatgpt-cleaner/main/chatgpt-cleaner.user.js).
+2. Ouvre le [userscript brut](https://raw.githubusercontent.com/ArielRSousa/chatgpt-cleaner/main/chatgpt-cleaner.user.js).
 3. Confirme l'installation dans Tampermonkey.
 4. Recharge [chatgpt.com](https://chatgpt.com/).
 5. Ouvre **ChatGPT Cleaner** avec son bouton flottant.
@@ -96,7 +96,7 @@ Première version publique :
 Créé par **dotKz**.
 
 - Discord : **kz.kz**
-- Support / bugs : [GitHub Issues](https://github.com/dotKz/chatgpt-cleaner/issues)
+- Support / bugs pour ce fork : [GitHub Issues](https://github.com/ArielRSousa/chatgpt-cleaner/issues)
 
 ## Licence
 
