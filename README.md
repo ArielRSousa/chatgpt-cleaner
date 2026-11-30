@@ -25,6 +25,14 @@ ChatGPT is great at creating conversations. Cleaning up hundreds of them is less
 
 ChatGPT Cleaner adds a compact conversation manager directly to the ChatGPT web app so you can review large histories, isolate project chats, find archived conversations and apply bulk actions without repeatedly opening the sidebar menu.
 
+## Chat management
+
+Search and filter conversations, review the selected chats, then archive, restore or delete them in bulk. The delete action opens a confirmation dialog before sending requests. The illustrations below use fictional chat titles.
+
+| Filter and select chats | Review bulk actions | Confirm deletion |
+| --- | --- | --- |
+| ![Chat list filtered to conversations outside projects, with two chats selected](docs/screenshots/chats-filter-selection.svg) | ![Two selected chats with archive and delete actions](docs/screenshots/chats-bulk-actions.svg) | ![Confirmation dialog before deleting selected chats](docs/screenshots/chats-delete-confirmation.svg) |
+
 ## Images module (this fork)
 
 Version 1.3.0 provides API-based image management inside the **Images / Imagens** tab.
