@@ -31,11 +31,11 @@ Search and filter conversations, review the selected chats, then archive, restor
 
 | Filter and select chats | Review bulk actions | Confirm deletion |
 | --- | --- | --- |
-| ![Chat list filtered to conversations outside projects, with two chats selected](docs/screenshots/chats-filter-selection.svg) | ![Two selected chats with archive and delete actions](docs/screenshots/chats-bulk-actions.svg) | ![Confirmation dialog before deleting selected chats](docs/screenshots/chats-delete-confirmation.svg) |
+| ![Chat list filtered to conversations outside projects, with two chats selected](docs/screenshots/en/chats-filter-selection.svg) | ![Two selected chats with archive and delete actions](docs/screenshots/en/chats-bulk-actions.svg) | ![Confirmation dialog before deleting selected chats](docs/screenshots/en/chats-delete-confirmation.svg) |
 
 To delete chats from one project, choose **In projects / Em projetos** in the first filter, choose the project in the second filter, then select the visible chats and click **Delete / Eliminar**. The confirmation names the project. Switching projects clears the previous selection, and deletion with a project filter only targets chats from that project. The project itself is not deleted. Use **Active / Ativos** and **Archives / Arquivados** to review each set separately.
 
-![Illustrative project filter showing named projects and chats from one selected project](docs/screenshots/chats-project-filter.svg)
+![Illustrative project filter showing named projects and chats from one selected project](docs/screenshots/en/chats-project-filter.svg)
 
 The project dropdown loads names from ChatGPT's project sidebar API. If that list is empty, the script discovers project IDs from conversations and requests each project's details to show its name. An abbreviated ID remains visible only if the detail request cannot resolve the name. Scrolling inside the dropdown keeps it open.
 
@@ -47,7 +47,7 @@ The pictures below are **illustrative examples with fictional filenames and artw
 
 | Select images | Preview an image | Follow deletion progress |
 | --- | --- | --- |
-| ![Image list with thumbnails and selection controls](docs/screenshots/images-selection.svg) | ![Larger image preview in a separate dialog](docs/screenshots/images-preview.svg) | ![Deletion count and progress bar](docs/screenshots/images-progress.svg) |
+| ![Image list with thumbnails and selection controls](docs/screenshots/en/images-selection.svg) | ![Larger image preview in a separate dialog](docs/screenshots/en/images-preview.svg) | ![Deletion count and progress bar](docs/screenshots/en/images-progress.svg) |
 
 1. Open the Cleaner panel from any signed-in ChatGPT page and select **Images**. It loads the image list automatically; **Load images** refreshes it.
 2. Review the thumbnails. Click a thumbnail to open a larger preview; it does not select the image. Previews use the available thumbnail and may be low resolution.
