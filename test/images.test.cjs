@@ -27,6 +27,7 @@ function fixture({ pages, confirm = true, metadata, metadataReply, deletion, lis
       const index = cursor === null ? 0 : list.findIndex(page=>page.cursor===cursor)+1;
       return reply(list[index]);
     }
+    if (url.includes('/thumbnail_url?')) return reply({thumbnail_url:'/backend-api/estuary/content?id=test-preview'});
     if (url.startsWith('/backend-api/files/library/files/')) {
       const id = url.split('/').at(-1).split('?')[0];
       if (options.method === 'DELETE') return deletion ? deletion(id,options,reply) : reply({success:true});
@@ -166,4 +167,29 @@ test('DELETE 404 is identified as deletion and is never retried or sent to /node
 test('a shared node returned by fallback remains ineligible', async () => {
   const f=fixture({metadataReply:(url,reply)=>url.endsWith('/node') ? reply(image(1,{access_kind:'shared'})) : reply({},404)});
   try {await f.scan();f.pick(1);await f.run();assert.equal(f.deletes().length,0);}finally {f.dom.window.close();}
+});
+
+test('removed intro and Space link are absent from the image panel', async () => {
+  const f=fixture();try {await f.scan();assert.equal(f.get('[data-image-title]'),null);assert.equal(f.get('[data-image-help]'),null);assert.equal(f.get('[data-image-link]'),null);}finally {f.dom.window.close();}
+});
+test('preview loads a thumbnail without selecting or deleting the image', async () => {
+  const f=fixture();try {
+    await f.scan();f.get('[data-image-preview-button]').click();
+    for(let i=0;i<10;i++) await new Promise(r=>setTimeout(r,1));
+    assert.equal(f.get('[data-image-preview]').open,true);
+    assert.match(f.get('[data-image-preview] img').src,/chatgpt.com\/backend-api\/estuary/);
+    assert.equal(f.get('[data-image-list] input').checked,false);
+    assert.equal(f.deletes().length,0);
+    assert.equal(f.calls.filter(c=>c.url.includes('/thumbnail_url?')).length,1);
+    f.get('[aria-label="Fechar prévia"]').click();assert.equal(f.get('[data-image-preview]').open,false);
+  }finally {f.dom.window.close();}
+});
+test('preview never uses an untrusted URL supplied as a thumbnail', async () => {
+  const f=fixture({pages:[{items:[image(1,{thumbnail_url:'https://untrusted.example/image.png'})],cursor:null}]});
+  try {
+    await f.scan();f.get('[data-image-preview-button]').click();
+    for(let i=0;i<10;i++) await new Promise(r=>setTimeout(r,1));
+    assert.match(f.get('[data-image-preview] img').src,/chatgpt.com/);
+    assert.equal(f.calls.some(c=>c.url.includes('untrusted.example')),false);
+  }finally {f.dom.window.close();}
 });

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         ChatGPT Cleaner
 // @namespace    https://github.com/ArielRSousa/chatgpt-cleaner
-// @version      1.2.2
+// @version      1.3.0
 // @description  Manage chats and Space images: filter, select and delete in batches from one native-style panel.
 // @author       dotKz
 // @license      MIT
@@ -699,10 +699,7 @@
       #cclean-root[data-module="images"] .cc-toast,
       #cclean-root[data-module="images"] .cc-sub{display:none!important}
       #cclean-root .cc-images{padding:18px;overflow:auto;flex:1;min-height:0}
-      #cclean-root .cc-image-heading{display:flex;align-items:center;gap:8px;font-size:14px}
-      #cclean-root .cc-image-heading svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6}
       #cclean-root .cc-images p{font-size:12px;line-height:1.5;color:var(--muted);margin:10px 0}
-      #cclean-root .cc-image-link{display:inline-block;color:var(--text);font-size:12px;text-decoration:underline;text-underline-offset:3px;margin-bottom:12px}
       #cclean-root .cc-image-field{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:13px;color:var(--text)}
       #cclean-root .cc-image-field input{box-sizing:border-box;width:88px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--text);padding:9px;font:inherit}
       #cclean-root .cc-image-actions{display:flex;gap:8px;margin-top:12px}
@@ -727,6 +724,17 @@
       #cclean-root .cc-image-row{display:flex;align-items:center;gap:10px;padding:10px 3px;border-bottom:1px solid var(--line);color:var(--text);font-size:12px;cursor:pointer}
       #cclean-root .cc-image-row input{appearance:auto;flex-shrink:0;width:16px;height:16px;accent-color:#999}
       #cclean-root .cc-image-row span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+      #cclean-root .cc-image-row{gap:10px;padding:8px 2px;cursor:default}
+      #cclean-root .cc-image-select{display:flex;align-items:center;gap:10px;min-width:0;flex:1;cursor:pointer}
+      #cclean-root .cc-image-select span{flex:1}
+      #cclean-root .cc-image-thumb{appearance:none;flex:0 0 44px;width:44px;height:44px;padding:0;border:1px solid var(--line);border-radius:7px;background:var(--surface2);color:var(--muted);font:inherit;font-size:10px;overflow:hidden;cursor:zoom-in}
+      #cclean-root .cc-image-thumb img{display:block;width:100%;height:100%;object-fit:cover}
+      #cclean-root .cc-image-preview{position:fixed;inset:0;margin:auto;width:min(760px,90vw);max-width:90vw;max-height:85vh;overflow:auto;padding:18px;border:1px solid var(--line);border-radius:14px;background:var(--bg);color:var(--text);box-shadow:0 20px 80px #0008}
+      #cclean-root .cc-image-preview::backdrop{background:#0009}
+      #cclean-root .cc-image-preview-header{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:14px;font-size:14px}
+      #cclean-root .cc-image-preview-header strong{overflow-wrap:anywhere}
+      #cclean-root .cc-image-preview-header button{appearance:none;flex-shrink:0;width:32px;height:32px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);color:var(--text);font-size:22px;cursor:pointer}
+      #cclean-root .cc-image-preview>img{display:block;max-width:100%;max-height:60vh;object-fit:contain;margin:auto}
       #cclean-root .cc-tab:disabled{opacity:.45;cursor:not-allowed}
 
       .cc-tabs{height:43px;padding:2px 13px 7px;display:flex;align-items:center;gap:3px;flex:0 0 auto}
@@ -886,9 +894,6 @@
         </div>
 
         <div id="cclean-images" class="cc-images" hidden>
-          <div class="cc-image-heading">${ICONS.folder}<strong data-image-title>Images</strong></div>
-          <p data-image-help></p>
-          <a class="cc-image-link" href="/space?category=images" data-image-link></a>
           <label class="cc-image-field"><span data-image-quantity-label></span><input data-image-quantity type="number" min="1" step="1" value="25"></label>
           <p class="cc-image-hint" data-image-hint></p>
           <div class="cc-image-actions"><button data-image-scan>Carregar imagens</button><button data-image-pick>Selecionar quantidade</button></div>
@@ -1605,7 +1610,7 @@
       guard();
     }
 
-    async function request(path, options = {}) {
+    async function request(path, options = {}, quiet = false) {
       if (!path.startsWith('/backend-api/files/library')) throw new Error('Invalid image API path');
       for (let attempt = 0; attempt < 3; attempt++) {
         guard();
@@ -1638,7 +1643,7 @@
           const header = res.headers.get('Retry-After');
           const seconds = /^\d+$/.test(header || '') ? Number(header) : Math.max(0, (Date.parse(header) - Date.now()) / 1000);
           const wait = Math.min(60000, Math.max(1000, (Number.isFinite(seconds) ? seconds * 1000 : 5000)));
-          status.textContent = text('Limite de requisições. Aguardando para tentar novamente…', 'Rate limit reached. Waiting before retry…');
+          if (!quiet) status.textContent = text('Limite de requisições. Aguardando para tentar novamente…', 'Rate limit reached. Waiting before retry…');
           await pause(wait);
           continue;
         }
@@ -1668,11 +1673,93 @@
       } finally { clearTimeout(timeout); }
     }
 
+    let previewGeneration = 0, previewId = null;
+    const thumbnailCache = new Map();
+    const thumbnailQueue = [];
+    let thumbnailActive = 0;
+    const preview = document.createElement('dialog');
+    preview.className = 'cc-image-preview'; preview.dataset.imagePreview = '';
+    preview.setAttribute('aria-label', text('Prévia da imagem', 'Image preview'));
+    const previewHeader = document.createElement('div'); previewHeader.className = 'cc-image-preview-header';
+    const previewTitle = document.createElement('strong');
+    const closePreview = document.createElement('button'); closePreview.type = 'button';
+    closePreview.textContent = '×'; closePreview.setAttribute('aria-label', text('Fechar prévia', 'Close preview'));
+    const previewImage = document.createElement('img'); previewImage.referrerPolicy = 'no-referrer';
+    const previewStatus = document.createElement('p'); previewStatus.setAttribute('role', 'status');
+    previewHeader.append(previewTitle, closePreview); preview.append(previewHeader, previewImage, previewStatus); section.append(preview);
+    const close = () => { previewId = null; if (typeof preview.close === 'function') preview.close(); else preview.removeAttribute('open'); };
+    closePreview.onclick = close;
+    preview.onclick = event => { if (event.target === preview) close(); };
+    preview.addEventListener('cancel', () => { previewId = null; });
+    preview.addEventListener('keydown', event => { if (event.key === 'Escape') event.stopPropagation(); });
+
+    function imageUrl(value) {
+      if (typeof value !== 'string' || !value) return null;
+      try {
+        const url = new URL(value, location.origin);
+        const trusted = url.origin === location.origin ||
+          /(^|\.)(oaiusercontent\.com|openai\.com|oaistatic\.com)$/i.test(url.hostname);
+        return trusted && url.protocol === 'https:' && !url.username && !url.password ? url.href : null;
+      } catch { return null; }
+    }
+    function thumbnail(file) {
+      const key = `${previewGeneration}:${file.id}`;
+      if (thumbnailCache.has(key)) return thumbnailCache.get(key);
+      const task = new Promise((resolve, reject) => thumbnailQueue.push({ file, generation:previewGeneration, resolve, reject }));
+      thumbnailCache.set(key, task); pumpThumbnails(); return task;
+    }
+    function pumpThumbnails() {
+      if (running || stopped) return;
+      while (thumbnailActive < 3 && thumbnailQueue.length) {
+        const task = thumbnailQueue.shift();
+        if (task.generation !== previewGeneration) { task.reject(new Error('Stale preview')); continue; }
+        thumbnailActive++;
+        (async () => {
+          guard();
+          const direct = imageUrl(task.file.thumbnail_url);
+          if (direct) return direct;
+          const data = await request(`/backend-api/files/library/files/${encodeURIComponent(task.file.id)}/thumbnail_url?size=256&generate_if_missing=false`, {}, true);
+          const url = imageUrl(data?.thumbnail_url);
+          if (!url) throw new Error('Thumbnail unavailable');
+          return url;
+        })().then(task.resolve, task.reject).finally(() => { thumbnailActive--; pumpThumbnails(); });
+      }
+    }
+    const thumbnailObserver = typeof IntersectionObserver === 'function' ? new IntersectionObserver(entries => {
+      for (const entry of entries) if (entry.isIntersecting) {
+        thumbnailObserver.unobserve(entry.target);
+        entry.target.loadThumbnail?.();
+      }
+    }, { root:list, rootMargin:'60px' }) : null;
+
+    async function openPreview(file) {
+      if (running) return;
+      previewId = file.id;
+      const generation = previewGeneration;
+      previewTitle.textContent = file.file_name || file.id;
+      previewImage.alt = previewTitle.textContent; previewImage.hidden = true; previewImage.removeAttribute('src');
+      previewStatus.textContent = text('Carregando prévia…', 'Loading preview…');
+      if (!preview.open) {
+        if (typeof preview.showModal === 'function') preview.showModal(); else preview.setAttribute('open', '');
+      }
+      try {
+        const url = await thumbnail(file);
+        if (previewId !== file.id || generation !== previewGeneration) return;
+        previewImage.onload = () => { if (previewId === file.id) previewStatus.textContent = text('Prévia em miniatura.', 'Thumbnail preview.'); };
+        previewImage.onerror = () => { previewImage.hidden = true; previewStatus.textContent = text('Não foi possível carregar a prévia.', 'Could not load preview.'); };
+        previewImage.src = url; previewImage.hidden = false;
+      } catch {
+        if (previewId === file.id) previewStatus.textContent = text('Prévia indisponível. A seleção não foi alterada.', 'Preview unavailable. Selection was not changed.');
+      }
+    }
+
     function render() {
+      const scrollTop = list.scrollTop;
+      thumbnailObserver?.disconnect();
       list.replaceChildren();
       for (const file of items) {
-        const row = document.createElement('label');
-        row.className = 'cc-image-row';
+        const row = document.createElement('div'); row.className = 'cc-image-row';
+        const label = document.createElement('label'); label.className = 'cc-image-select';
         const checkbox = document.createElement('input');
         checkbox.type = 'checkbox'; checkbox.checked = selected.has(file.id); checkbox.disabled = running;
         checkbox.dataset.imageId = file.id;
@@ -1683,9 +1770,25 @@
           if (checkbox.checked) selected.add(file.id); else selected.delete(file.id);
           sync();
         };
-        row.append(checkbox, name); list.append(row);
+        const thumb = document.createElement('button'); thumb.type = 'button'; thumb.className = 'cc-image-thumb';
+        thumb.dataset.imagePreviewButton = file.id; thumb.disabled = running;
+        thumb.setAttribute('aria-label', `${text('Ver prévia de', 'Preview')} ${name.textContent}`);
+        thumb.title = text('Ver prévia', 'Preview'); thumb.textContent = text('Ver', 'View');
+        const generation = previewGeneration;
+        thumb.loadThumbnail = () => {
+          thumbnail(file).then(url => {
+            if (!thumb.isConnected || generation !== previewGeneration) return;
+            const img = document.createElement('img'); img.alt = ''; img.loading = 'lazy'; img.referrerPolicy = 'no-referrer';
+            img.onerror = () => { thumb.textContent = text('Ver', 'View'); };
+            img.src = url; thumb.replaceChildren(img);
+          }).catch(() => { /* Keep the preview button usable when thumbnails are unavailable. */ });
+        };
+        thumb.onclick = () => { void openPreview(file); };
+        label.append(checkbox, name); row.append(thumb, label); list.append(row);
+        thumbnailObserver?.observe(thumb);
       }
-      sync();
+      list.scrollTop = scrollTop;
+      sync(); pumpThumbnails();
     }
 
     function sync() {
@@ -1695,6 +1798,7 @@
       scanButton.disabled = running;
       pickButton.disabled = running || !scanned;
       clearButton.disabled = running || !selected.size;
+      list.querySelectorAll('[data-image-preview-button]').forEach(button => { button.disabled = running; });
       list.querySelectorAll('input').forEach(box => { box.disabled = running; });
       get('[data-image-count]').textContent = text(`${items.length} imagens · ${selected.size} selecionadas`, `${items.length} images · ${selected.size} selected`);
       ui.root.querySelectorAll('.cc-tab').forEach(button => { button.disabled = running; });
@@ -1703,6 +1807,8 @@
     async function scan() {
       if (running || mutating) return;
       running = true; stopped = false; scanned = false; selected.clear(); items = []; progress.hidden = true; render();
+      previewGeneration++; thumbnailCache.clear(); close();
+      thumbnailObserver?.disconnect();
       scanController = new AbortController();
       status.textContent = text('Conectando à biblioteca…', 'Connecting to the library…');
       try {
@@ -1804,9 +1910,6 @@
       } finally { running = false; start.textContent = text('Excluir selecionadas', 'Delete selected'); render(); }
     };
 
-    get('[data-image-title]').textContent = text('Imagens do Espaço', 'Space images');
-    get('[data-image-help]').textContent = text('Carregue e selecione imagens pela API, sem abrir a página do Espaço nem rolar a lista.', 'Load and select images through the API, without opening Space or scrolling its page.');
-    get('[data-image-link]').textContent = text('Abrir imagens do Espaço ↗', 'Open Space images ↗');
     get('[data-image-quantity-label]').textContent = text('Quantidade a selecionar', 'Quantity to select');
     get('[data-image-hint]').textContent = text('Apenas imagens próprias. Arquivos compartilhados, páginas e outros tipos ficam fora.', 'Owned images only. Shared files, pages and other file types are excluded.');
     get('[data-image-warning]').textContent = text('Mantenha uma aba do ChatGPT aberta e conectada. Pode usar outras abas enquanto a fila executa. Parar não desfaz requisições enviadas.', 'Keep a signed-in ChatGPT tab open. You may use other tabs while the queue runs. Stop cannot undo requests already submitted.');

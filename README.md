@@ -30,10 +30,11 @@ ChatGPT Cleaner adds a compact conversation manager directly to the ChatGPT web 
 Version 1.2.0 adds API-based image management inside the **Images / Imagens** tab.
 
 1. Open the Cleaner panel from any signed-in ChatGPT page and select **Images**. It loads the image list automatically; **Load images** refreshes it.
-2. Enter a positive quantity and choose **Select quantity**, or check individual filenames in the preview.
-3. Review the selected files and press **Delete selected**. Confirm the count.
-4. The queue rechecks each file's metadata and moves it to Space Trash with `soft_delete=true`. It does not delete chats or empty Trash.
-5. **Stop** ends remaining work. A deletion already sent may still complete. Refresh the list after interruption or a network error before trying again.
+2. Review the thumbnails. Click a thumbnail to open a larger preview; it does not select the image. Previews use the available thumbnail and may be low resolution.
+3. Enter a positive quantity and choose **Select quantity**, or check individual filenames in the preview.
+4. Review the selected files and press **Delete selected**. Confirm the count.
+5. The queue rechecks each file's metadata and moves it to Space Trash with `soft_delete=true`. It does not delete chats or empty Trash.
+6. **Stop** ends remaining work. A deletion already sent may still complete. Refresh the list after interruption or a network error before trying again.
 
 The Space page does not need to be open and no DOM selection or scrolling is used. Keep the current signed-in ChatGPT tab open; other tabs can be used while the queue runs. Closing the tab ends the script and loses the queue. Browsers may slow background tabs, so this is not a persistent background service.
 

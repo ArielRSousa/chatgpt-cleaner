@@ -5,6 +5,13 @@ All notable changes to **ChatGPT Cleaner** will be documented in this file.
 The project follows [Semantic Versioning](https://semver.org/).
 
 
+## 1.3.0 — 2026-11-30
+
+- Remove the redundant image section heading, API explanation and Space navigation link.
+- Add lazy image thumbnails with a maximum of three concurrent thumbnail lookups.
+- Add a larger preview dialog, opened separately from the selection checkbox.
+- Restrict image sources to ChatGPT/OpenAI image hosts and preserve selection when previewing.
+
 ## 1.2.2 — 2026-11-30
 
 - Follow Space's metadata lookup fallback: when `GET /files/{id}` returns 404, validate the same image using `GET /files/{id}/node`.
