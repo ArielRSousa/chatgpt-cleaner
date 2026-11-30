@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         ChatGPT Cleaner
 // @namespace    https://github.com/ArielRSousa/chatgpt-cleaner
-// @version      1.2.1
+// @version      1.2.2
 // @description  Manage chats and Space images: filter, select and delete in batches from one native-style panel.
 // @author       dotKz
 // @license      MIT
@@ -1642,7 +1642,15 @@
           await pause(wait);
           continue;
         }
-        if (!res.ok) throw new Error(`Images API: HTTP ${res.status}${res.status === 429 ? ' — aguarde antes de tentar novamente / wait before retrying' : ''}`);
+        if (!res.ok) {
+          const method = options.method || 'GET';
+          const stage = method === 'DELETE' ? text('exclusão', 'deletion')
+            : path.endsWith('/node') ? text('metadados /node', 'metadata /node')
+            : method === 'POST' ? text('listagem', 'listing') : text('metadados', 'metadata');
+          const error = new Error(`Images API (${stage}): HTTP ${res.status}${res.status === 429 ? ' — aguarde antes de tentar novamente / wait before retrying' : ''}`);
+          error.status = res.status;
+          throw error;
+        }
         try { return JSON.parse(body); }
         catch { throw new Error(text('A API retornou uma resposta inválida.', 'The API returned an invalid response.')); }
       }
@@ -1763,13 +1771,23 @@
           showProgress(done, targets.length, text(`Processando ${done + 1}/${targets.length}`, `Processing ${done + 1}/${targets.length}`), file.file_name || file.id);
           status.textContent = text(`Excluindo ${done + 1}/${targets.length}: ${file.file_name || file.id}`, `Deleting ${done + 1}/${targets.length}: ${file.file_name || file.id}`);
           const path = `/backend-api/files/library/files/${encodeURIComponent(file.id)}`;
-          const fresh = await request(path);
+          let fresh;
+          try {
+            fresh = await request(path);
+          } catch (error) {
+            // The native Space client falls back to /node when this lookup returns 404.
+            // This is a metadata fallback only: DELETE failures must never be retried.
+            if (error.status !== 404) throw error;
+            guard();
+            fresh = await request(`${path}/node`);
+          }
           guard();
           if (!eligible(fresh) || fresh.id !== file.id)
             throw new Error(text('O arquivo mudou ou não é mais uma imagem própria. Atualize a lista.', 'The file changed or is no longer an owned image. Reload the list.'));
-          const params = new URLSearchParams({ soft_delete: 'true', file_name: fresh.file_name || file.file_name || '' });
+          const params = new URLSearchParams({ soft_delete: 'true', file_name: fresh.file_name || fresh.name || file.file_name || '' });
           if (fresh.file_id) params.set('file_id', fresh.file_id);
-          if (fresh.directory_id) params.set('parent_directory_id', fresh.directory_id);
+          const directoryId = fresh.directory_id ?? fresh.parent_directory_id;
+          if (directoryId) params.set('parent_directory_id', directoryId);
           const result = await request(`${path}?${params}`, { method: 'DELETE' });
           if (result?.success !== true) throw new Error(text('A API não confirmou a exclusão. Atualize a lista antes de repetir.', 'The API did not confirm deletion. Reload the list before retrying.'));
           items = items.filter(item => item.id !== file.id); selected.delete(file.id); done++; render();

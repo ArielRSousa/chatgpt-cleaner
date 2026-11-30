@@ -5,6 +5,13 @@ All notable changes to **ChatGPT Cleaner** will be documented in this file.
 The project follows [Semantic Versioning](https://semver.org/).
 
 
+## 1.2.2 — 2026-11-30
+
+- Follow Space's metadata lookup fallback: when `GET /files/{id}` returns 404, validate the same image using `GET /files/{id}/node`.
+- Accept node metadata's `name` and `parent_directory_id` for the native soft-delete query.
+- Identify whether an HTTP error occurred during listing, metadata lookup, or deletion. Never retry a failed DELETE through the metadata fallback.
+- Add regression coverage for missing metadata routes and ownership checks on fallback responses.
+
 ## 1.2.1 — 2026-11-30
 
 - Keep deletion controls and status in a sticky dock, visible while the image list scrolls.

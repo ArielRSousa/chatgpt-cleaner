@@ -4,7 +4,7 @@ const { JSDOM } = require('jsdom');
 const { readFileSync } = require('node:fs');
 const source = readFileSync(require('node:path').join(__dirname, '../chatgpt-cleaner.user.js'), 'utf8');
 const image = (n, extra = {}) => ({ id:`libfile_test${n}`, file_id:`file-${n}`, file_name:`Image ${n}.png`, library_file_category:'image', access_kind:'owned', mime_type:'image/png', ...extra });
-function fixture({ pages, confirm = true, metadata, deletion, listing, path = '/', onRequest } = {}) {
+function fixture({ pages, confirm = true, metadata, metadataReply, deletion, listing, path = '/', onRequest } = {}) {
   const dom = new JSDOM('<!doctype html><html lang="pt" data-theme-account-id="personal"><body></body></html>', { url:`https://chatgpt.com${path}`, runScripts:'outside-only' });
   const w = dom.window, doc = w.document, calls = [];
   w.matchMedia = () => ({ matches:false });
@@ -30,6 +30,7 @@ function fixture({ pages, confirm = true, metadata, deletion, listing, path = '/
     if (url.startsWith('/backend-api/files/library/files/')) {
       const id = url.split('/').at(-1).split('?')[0];
       if (options.method === 'DELETE') return deletion ? deletion(id,options,reply) : reply({success:true});
+      if (metadataReply) return metadataReply(url,reply);
       return reply(metadata ? metadata(id) : all.find(file=>file.id===id));
     }
     if (url.startsWith('/backend-api/')) return reply({items:[],total:0});
@@ -137,4 +138,32 @@ test('a second-page failure does not enable deletion of partial results', async 
 });
 test('Space page is not required even after SPA navigation', async () => {
   const f=fixture();try {await f.scan();f.pick(1);f.w.history.pushState({},'', '/c/current-chat');await f.run();assert.equal(f.deletes().length,1);}finally {f.dom.window.close();}
+});
+
+test('metadata 404 uses the native /node fallback and preserves node filename/directory', async () => {
+  const f=fixture({metadataReply:(url,reply)=>url.endsWith('/node') ? reply(image(1,{file_name:null,name:'Node name.png',parent_directory_id:'libdir_parent'})) : reply({},404)});
+  try {
+    await f.scan();f.pick(1);await f.run();
+    assert.equal(f.deletes().length,1);
+    assert.equal(f.calls.filter(c=>c.url.endsWith('/node')).length,1);
+    const params=new URL(f.deletes()[0].url,'https://chatgpt.com').searchParams;
+    assert.equal(params.get('file_name'),'Node name.png');assert.equal(params.get('parent_directory_id'),'libdir_parent');
+    assert.match(f.status(),/1 imagens enviadas/);
+  } finally {f.dom.window.close();}
+});
+test('404 on both metadata endpoints stops without deleting', async () => {
+  const f=fixture({metadataReply:(url,reply)=>reply({},404)});
+  try {await f.scan();f.pick(1);await f.run();assert.equal(f.deletes().length,0);assert.match(f.status(),/metadados \/node.*HTTP 404/);}finally {f.dom.window.close();}
+});
+test('metadata authorization errors do not trigger the 404 fallback', async () => {
+  const f=fixture({metadataReply:(url,reply)=>reply({},403)});
+  try {await f.scan();f.pick(1);await f.run();assert.equal(f.deletes().length,0);assert.equal(f.calls.some(c=>c.url.endsWith('/node')),false);}finally {f.dom.window.close();}
+});
+test('DELETE 404 is identified as deletion and is never retried or sent to /node', async () => {
+  const f=fixture({deletion:(id,opt,reply)=>reply({},404)});
+  try {await f.scan();f.pick(1);await f.run();assert.equal(f.deletes().length,1);assert.equal(f.calls.some(c=>c.url.endsWith('/node')),false);assert.match(f.status(),/exclusão.*HTTP 404/);}finally {f.dom.window.close();}
+});
+test('a shared node returned by fallback remains ineligible', async () => {
+  const f=fixture({metadataReply:(url,reply)=>url.endsWith('/node') ? reply(image(1,{access_kind:'shared'})) : reply({},404)});
+  try {await f.scan();f.pick(1);await f.run();assert.equal(f.deletes().length,0);}finally {f.dom.window.close();}
 });
