@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         ChatGPT Cleaner
 // @namespace    https://github.com/ArielRSousa/chatgpt-cleaner
-// @version      1.2.0
+// @version      1.2.1
 // @description  Manage chats and Space images: filter, select and delete in batches from one native-style panel.
 // @author       dotKz
 // @license      MIT
@@ -709,6 +709,14 @@
       #cclean-root .cc-image-actions button{appearance:none;cursor:pointer;border:1px solid var(--line);border-radius:9px;padding:10px 14px;color:var(--text);background:var(--surface2);font:inherit;font-size:12px}
       #cclean-root .cc-image-actions .cc-image-start{background:#a32d37;color:white;border-color:#a32d37;flex:1}
       #cclean-root .cc-image-actions button:disabled{opacity:.45;cursor:not-allowed}
+      #cclean-root .cc-image-dock{position:sticky;bottom:-18px;z-index:3;background:var(--bg);padding:12px 0 2px;border-top:1px solid var(--line);margin-top:12px}
+      #cclean-root .cc-image-dock .cc-image-actions{margin-top:8px}
+      #cclean-root .cc-image-progress-heading{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--text)}
+      #cclean-root .cc-image-progress progress{display:block;appearance:none;width:100%;height:7px;border:0;border-radius:20px;overflow:hidden;margin:10px 0;background:var(--surface2);accent-color:#8eb8a1}
+      #cclean-root .cc-image-progress progress::-webkit-progress-bar{background:var(--surface2);border-radius:20px}
+      #cclean-root .cc-image-progress progress::-webkit-progress-value{background:#8eb8a1;border-radius:20px;transition:width .2s}
+      #cclean-root .cc-image-progress progress::-moz-progress-bar{background:#8eb8a1;border-radius:20px}
+      #cclean-root [data-image-current]{font-size:11px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-height:16px}
       #cclean-root .cc-image-status{padding:12px;border:1px solid var(--line);border-radius:9px;overflow-wrap:anywhere;white-space:pre-line}
       #cclean-root .cc-images .cc-image-warning{font-size:11px}
       #cclean-root .cc-images{scrollbar-width:thin;scrollbar-color:var(--line) transparent}
@@ -886,8 +894,15 @@
           <div class="cc-image-actions"><button data-image-scan>Carregar imagens</button><button data-image-pick>Selecionar quantidade</button></div>
           <div class="cc-image-selection"><span data-image-count></span><button data-image-clear>Limpar seleção</button></div>
           <div class="cc-image-list" data-image-list></div>
-          <div class="cc-image-actions"><button class="cc-image-start" data-image-start></button><button data-image-stop disabled></button></div>
-          <p class="cc-image-status" data-image-status role="status" aria-live="polite"></p>
+          <div class="cc-image-dock">
+            <div class="cc-image-progress" data-image-progress hidden role="status" aria-live="polite">
+              <div class="cc-image-progress-heading"><strong data-image-progress-label></strong><span data-image-percent></span></div>
+              <progress data-image-bar max="1" value="0" aria-label="Image deletion progress"></progress>
+              <div data-image-current></div>
+            </div>
+            <div class="cc-image-actions"><button class="cc-image-start" data-image-start></button><button data-image-stop disabled></button></div>
+            <p class="cc-image-status" data-image-status role="status" aria-live="polite"></p>
+          </div>
           <p class="cc-image-warning" data-image-warning></p>
         </div>
         <div class="cc-toolbar">
@@ -1557,6 +1572,16 @@
     const clearButton = get('[data-image-clear]');
     const list = get('[data-image-list]');
     const status = get('[data-image-status]');
+    const progress = get('[data-image-progress]');
+    function showProgress(done, total, phase, filename = '') {
+      progress.hidden = false;
+      get('[data-image-bar]').max = total;
+      get('[data-image-bar]').value = done;
+      get('[data-image-percent]').textContent = `${Math.round(done / total * 100)}%`;
+      get('[data-image-progress-label]').textContent = `${done}/${total} ${text('concluídas', 'completed')}`;
+      get('[data-image-current]').textContent = filename ? `${phase}: ${filename}` : phase;
+      get('[data-image-current]').title = get('[data-image-current]').textContent;
+    }
     const pt = localeKey === 'pt';
     const text = (portuguese, english) => pt ? portuguese : english;
     let items = [], selected = new Set(), scanned = false, running = false, stopped = false;
@@ -1669,7 +1694,7 @@
 
     async function scan() {
       if (running || mutating) return;
-      running = true; stopped = false; scanned = false; selected.clear(); items = []; render();
+      running = true; stopped = false; scanned = false; selected.clear(); items = []; progress.hidden = true; render();
       scanController = new AbortController();
       status.textContent = text('Conectando à biblioteca…', 'Connecting to the library…');
       try {
@@ -1725,6 +1750,8 @@
       if (!window.confirm(text(`Enviar ${targets.length} imagens selecionadas para a lixeira do Espaço? Os chats não serão excluídos.`, `Move ${targets.length} selected images to Space Trash? Chats will not be deleted.`))) return;
       running = true; stopped = false; sync();
       let done = 0;
+      showProgress(0, targets.length, text('Verificando sessão…', 'Checking session…'));
+      start.textContent = text('Excluindo…', 'Deleting…');
       try {
         guard();
         const current = await getIdentity();
@@ -1733,6 +1760,7 @@
         identity = current;
         for (const file of targets) {
           guard();
+          showProgress(done, targets.length, text(`Processando ${done + 1}/${targets.length}`, `Processing ${done + 1}/${targets.length}`), file.file_name || file.id);
           status.textContent = text(`Excluindo ${done + 1}/${targets.length}: ${file.file_name || file.id}`, `Deleting ${done + 1}/${targets.length}: ${file.file_name || file.id}`);
           const path = `/backend-api/files/library/files/${encodeURIComponent(file.id)}`;
           const fresh = await request(path);
@@ -1745,14 +1773,17 @@
           const result = await request(`${path}?${params}`, { method: 'DELETE' });
           if (result?.success !== true) throw new Error(text('A API não confirmou a exclusão. Atualize a lista antes de repetir.', 'The API did not confirm deletion. Reload the list before retrying.'));
           items = items.filter(item => item.id !== file.id); selected.delete(file.id); done++; render();
+          showProgress(done, targets.length, text('Enviada para a lixeira', 'Moved to Trash'), file.file_name || file.id);
           if (done < targets.length) await pause(350);
         }
+        showProgress(done, targets.length, text('Exclusão concluída.', 'Deletion complete.'));
         status.textContent = text(`Concluído: ${done} imagens enviadas para a lixeira.`, `Done: ${done} images moved to Trash.`);
       } catch (error) {
         // Refresh is required after interruption or an ambiguous network result.
+        showProgress(done, targets.length, stopped ? text('Interrompido.', 'Stopped.') : text('Fila interrompida por erro.', 'Queue stopped after an error.'));
         scanned = false;
         status.textContent = text(`${done} exclusões confirmadas. ${error.message} Atualize a lista para continuar.`, `${done} deletions confirmed. ${error.message} Reload the list to continue.`);
-      } finally { running = false; render(); }
+      } finally { running = false; start.textContent = text('Excluir selecionadas', 'Delete selected'); render(); }
     };
 
     get('[data-image-title]').textContent = text('Imagens do Espaço', 'Space images');

@@ -78,6 +78,10 @@ test('selection respects quantity and deletion uses confirmed soft-delete contra
     assert.ok(f.deletes().every(c=>new URL(c.url,'https://chatgpt.com').searchParams.get('soft_delete')==='true'));
     assert.equal(f.get('[data-image-list]').children.length,1);
     assert.match(f.status(),/2 imagens enviadas/);
+    assert.equal(f.get('[data-image-bar]').value,2);
+    assert.equal(f.get('[data-image-bar]').max,2);
+    assert.match(f.get('[data-image-progress-label]').textContent,/2\/2/);
+    assert.equal(f.get('[data-image-percent]').textContent,'100%');
   } finally {f.dom.window.close();}
 });
 test('cancelled confirmation never deletes', async () => {
@@ -98,7 +102,7 @@ test('changing signed-in user after scan prevents deletion', async () => {
 });
 test('failed or ambiguous DELETE stops queue without retries or counting success', async () => {
   const f=fixture({deletion:()=>{throw new Error('Network failure');}});
-  try {await f.scan();f.pick(3);await f.run();assert.equal(f.deletes().length,1);assert.match(f.status(),/0 exclusões confirmadas/);assert.equal(f.get('[data-image-start]').disabled,true);}finally {f.dom.window.close();}
+  try {await f.scan();f.pick(3);await f.run();assert.equal(f.deletes().length,1);assert.match(f.status(),/0 exclusões confirmadas/);assert.equal(f.get('[data-image-bar]').value,0);assert.equal(f.get('[data-image-start]').disabled,true);}finally {f.dom.window.close();}
 });
 test('HTTP success without success:true is not counted as deletion', async () => {
   const f=fixture({deletion:(id,opt,reply)=>reply({success:false})});try {await f.scan();f.pick(2);await f.run();assert.equal(f.deletes().length,1);assert.match(f.status(),/0 exclusões confirmadas/);}finally {f.dom.window.close();}

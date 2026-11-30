@@ -5,6 +5,12 @@ All notable changes to **ChatGPT Cleaner** will be documented in this file.
 The project follows [Semantic Versioning](https://semver.org/).
 
 
+## 1.2.1 — 2026-11-30
+
+- Keep deletion controls and status in a sticky dock, visible while the image list scrolls.
+- Show confirmed count, percentage, progress bar and current filename during deletion.
+- Keep the final or interrupted progress visible; never count unconfirmed requests as completed.
+
 ## 1.2.0 — 2026-11-30
 
 - Replace image DOM automation with cursor-based library API scanning from any ChatGPT page.
