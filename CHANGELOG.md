@@ -4,6 +4,13 @@ All notable changes to **ChatGPT Cleaner** will be documented in this file.
 
 The project follows [Semantic Versioning](https://semver.org/).
 
+## 1.4.0 — 2026-11-30
+
+- Add a Projects tab to load chats directly from a single chosen project.
+- Keep project selection separate from the general chat selection and clear it when switching projects.
+- Recheck project membership and account identity before deletion; confirm the chosen project and count.
+- Show deletion progress and allow stopping after the current request.
+
 
 ## 1.3.0 — 2026-11-30
 
