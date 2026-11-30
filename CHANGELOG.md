@@ -4,6 +4,18 @@ All notable changes to **ChatGPT Cleaner** will be documented in this file.
 
 The project follows [Semantic Versioning](https://semver.org/).
 
+
+## 1.1.0 — 2026-11-30
+
+- Add an Images tab using the existing Cleaner panel styles.
+- Integrate total quantity, batches of up to 25 images, automatic scrolling, progress, and Stop.
+- Restrict image deletion to Space Images and guard against changed or unrelated selections.
+- Keep chat and image operations mutually exclusive and avoid loading chat history on the Images page.
+- Fix invalid assignments to `getAttribute()` in the locale UI updater.
+- Point userscript installation/update metadata to this fork.
+- Add automated DOM tests for the image workflow.
+
+
 ## [1.0.0] - 2026-10-04
 
 ### Added

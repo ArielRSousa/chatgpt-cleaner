@@ -1,0 +1,11 @@
+{
+  "devDependencies": {
+    "jsdom": "^31.0.1"
+  },
+  "name": "chatgpt-cleaner",
+  "private": true,
+  "scripts": {
+    "test": "node --test test/*.test.cjs",
+    "check": "node --check chatgpt-cleaner.user.js"
+  }
+}

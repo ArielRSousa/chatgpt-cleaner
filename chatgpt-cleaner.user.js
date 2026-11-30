@@ -1,14 +1,14 @@
 // ==UserScript==
 // @name         ChatGPT Cleaner
-// @namespace    https://github.com/dotKz/chatgpt-cleaner
-// @version      1.0.1
+// @namespace    https://github.com/ArielRSousa/chatgpt-cleaner
+// @version      1.1.0
 // @description  Manage, filter, archive, restore and bulk-delete ChatGPT conversations from a native-style panel.
 // @author       dotKz
 // @license      MIT
-// @homepageURL  https://github.com/dotKz/chatgpt-cleaner
-// @supportURL   https://github.com/dotKz/chatgpt-cleaner/issues
-// @updateURL    https://raw.githubusercontent.com/dotKz/chatgpt-cleaner/main/chatgpt-cleaner.user.js
-// @downloadURL  https://raw.githubusercontent.com/dotKz/chatgpt-cleaner/main/chatgpt-cleaner.user.js
+// @homepageURL  https://github.com/ArielRSousa/chatgpt-cleaner
+// @supportURL   https://github.com/ArielRSousa/chatgpt-cleaner/issues
+// @updateURL    https://raw.githubusercontent.com/ArielRSousa/chatgpt-cleaner/main/chatgpt-cleaner.user.js
+// @downloadURL  https://raw.githubusercontent.com/ArielRSousa/chatgpt-cleaner/main/chatgpt-cleaner.user.js
 // @match        https://chatgpt.com/*
 // @match        https://chat.openai.com/*
 // @run-at       document-idle
@@ -31,6 +31,7 @@
     PROJECT_CONCURRENCY: 3,
   };
 
+  let imageModule = null;
   let accessToken = null;
   let conversations = [];
   let projects = [];
@@ -688,6 +689,30 @@
       .cc-search input{min-width:0;width:100%;border:0;outline:0;background:transparent;color:var(--text);font-size:13.5px;font-weight:400}
       .cc-search input::placeholder{color:var(--muted);opacity:.9}
 
+
+      #cclean-root [hidden]{display:none!important}
+      #cclean-root[data-module="images"] .cc-search-wrap,
+      #cclean-root[data-module="images"] .cc-toolbar,
+      #cclean-root[data-module="images"] .cc-list-head,
+      #cclean-root[data-module="images"] #cclean-list,
+      #cclean-root[data-module="images"] .cc-footer,
+      #cclean-root[data-module="images"] .cc-toast,
+      #cclean-root[data-module="images"] .cc-sub{display:none!important}
+      #cclean-root .cc-images{padding:18px;overflow:auto;flex:1;min-height:0}
+      #cclean-root .cc-image-heading{display:flex;align-items:center;gap:8px;font-size:14px}
+      #cclean-root .cc-image-heading svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6}
+      #cclean-root .cc-images p{font-size:12px;line-height:1.6;color:var(--muted);margin:12px 0}
+      #cclean-root .cc-image-link{display:inline-block;color:var(--text);font-size:12px;text-decoration:underline;text-underline-offset:3px;margin-bottom:20px}
+      #cclean-root .cc-image-field{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:13px;color:var(--text)}
+      #cclean-root .cc-image-field input{box-sizing:border-box;width:88px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--text);padding:9px;font:inherit}
+      #cclean-root .cc-image-actions{display:flex;gap:8px;margin-top:22px}
+      #cclean-root .cc-image-actions button{appearance:none;cursor:pointer;border:1px solid var(--line);border-radius:9px;padding:10px 14px;color:var(--text);background:var(--surface2);font:inherit;font-size:12px}
+      #cclean-root .cc-image-actions .cc-image-start{background:#a32d37;color:white;border-color:#a32d37;flex:1}
+      #cclean-root .cc-image-actions button:disabled{opacity:.45;cursor:not-allowed}
+      #cclean-root .cc-image-status{padding:12px;border:1px solid var(--line);border-radius:9px;overflow-wrap:anywhere;white-space:pre-line}
+      #cclean-root .cc-images .cc-image-warning{font-size:11px}
+      #cclean-root .cc-tab:disabled{opacity:.45;cursor:not-allowed}
+
       .cc-tabs{height:43px;padding:2px 13px 7px;display:flex;align-items:center;gap:3px;flex:0 0 auto}
       .cc-tab{height:34px;padding:0 11px;border:0;border-radius:9px;background:transparent;color:var(--muted);font-size:12px;font-weight:500;cursor:pointer;white-space:nowrap;transition:background .1s ease,color .1s ease}
       .cc-tab:hover{background:var(--hover);color:var(--text)}
@@ -841,8 +866,19 @@
           <button class="cc-tab active" data-view="active"><span data-i18n="active">${esc(t('active'))}</span> <span class="cc-tab-count" id="cclean-active-count">0</span></button>
           <button class="cc-tab" data-view="archived"><span data-i18n="archives">${esc(t('archives'))}</span> <span class="cc-tab-count" id="cclean-archive-count">0</span></button>
           <button class="cc-tab" data-view="selected"><span data-i18n="selection">${esc(t('selection'))}</span> <span class="cc-tab-count" id="cclean-selected-tab">0</span></button>
+          <button class="cc-tab" data-view="images"><span data-image-tab>Images</span></button>
         </div>
 
+        <div id="cclean-images" class="cc-images" hidden>
+          <div class="cc-image-heading">${ICONS.folder}<strong data-image-title>Images</strong></div>
+          <p data-image-help></p>
+          <a class="cc-image-link" href="/space?category=images" data-image-link></a>
+          <label class="cc-image-field"><span data-image-quantity-label></span><input data-image-quantity type="number" min="1" step="1" value="25"></label>
+          <p class="cc-image-hint" data-image-hint></p>
+          <div class="cc-image-actions"><button class="cc-image-start" data-image-start></button><button data-image-stop disabled></button></div>
+          <p class="cc-image-status" data-image-status role="status" aria-live="polite"></p>
+          <p class="cc-image-warning" data-image-warning></p>
+        </div>
         <div class="cc-toolbar">
           <button class="cc-dropdown-trigger" id="cclean-scope-trigger" data-menu="scope">
             ${ICONS.filter}<span class="cc-dd-label" id="cclean-scope-label">${esc(t('scopeAll'))}</span><span class="cc-chev">${ICONS.chevron}</span>
@@ -954,8 +990,10 @@
 
     ui.launcher.title = t('manageChats');
     ui.panel.setAttribute('aria-label', t('manageConversations'));
-    ui.refresh.title = ui.refresh.getAttribute('aria-label') = t('refresh');
-    ui.close.title = ui.close.getAttribute('aria-label') = t('close');
+    ui.refresh.title = t('refresh');
+    ui.refresh.setAttribute('aria-label', t('refresh'));
+    ui.close.title = t('close');
+    ui.close.setAttribute('aria-label', t('close'));
     ui.search.placeholder = t('searchChats');
     ui.sortTrigger.title = t('sortBy');
     ui.clearSelection.title = t('clearSelection');
@@ -968,6 +1006,20 @@
 
     syncFilterLabels();
     renderList();
+  }
+
+  function selectModule(view) {
+    if (mutating || imageModule?.running) return;
+    const images = view === 'images';
+    ui.root.dataset.module = images ? 'images' : 'chats';
+    ui.root.querySelector('#cclean-images').hidden = !images;
+    ui.root.querySelectorAll('.cc-tab').forEach(b => b.classList.toggle('active', b.dataset.view === view));
+    closeMenu();
+    if (images) { imageModule?.refresh(); return; }
+    state.view = view;
+    renderLimit = CONFIG.RENDER_LIMIT;
+    renderList();
+    if (!loading && !conversations.length) void loadAll(false);
   }
 
   function bindUI() {
@@ -983,14 +1035,11 @@
       ui.panel.classList.remove('open');
     };
 
-    ui.refresh.onclick = () => loadAll(true);
+    ui.refresh.onclick = () => ui.root.dataset.module === 'images' ? imageModule?.refresh() : loadAll(true);
 
     ui.root.querySelectorAll('.cc-tab').forEach(button => {
       button.onclick = () => {
-        state.view = button.dataset.view;
-        renderLimit = CONFIG.RENDER_LIMIT;
-        ui.root.querySelectorAll('.cc-tab').forEach(b => b.classList.toggle('active', b === button));
-        renderList();
+        selectModule(button.dataset.view);
       };
     });
 
@@ -1374,7 +1423,7 @@
   }
 
   async function performMutation(action) {
-    if (mutating) return;
+    if (mutating || imageModule?.running || ui.root.dataset.module === 'images') return;
 
     const allSelected = selectedConversations();
     let targets = allSelected;
@@ -1484,10 +1533,218 @@
     }
   }
 
+  function createImageModule() {
+    let running = false, stop = false;
+    const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
+    const validPage = () => location.pathname.replace(/\/$/, '') === '/space' &&
+      new URLSearchParams(location.search).get('category') === 'images';
+    const visible = el => el.isConnected && el.getClientRects().length > 0 &&
+      getComputedStyle(el).visibility !== 'hidden';
+    const enabled = el => !el.disabled && el.getAttribute('aria-disabled') !== 'true';
+    const selected = el => el.checked === true || el.getAttribute('aria-checked') === 'true' ||
+      el.getAttribute('data-state') === 'checked';
+    const checks = root => [...root.querySelectorAll('input[type="checkbox"], [role="checkbox"]')]
+      .filter(el => !panel.contains(el) && enabled(el) && (el.matches('[role="checkbox"]') || visible(el)) &&
+        !(el.tagName === 'INPUT' && el.closest('[role="checkbox"]')));
+    const dialogs = () => [...document.querySelectorAll('[role="dialog"], [role="alertdialog"], dialog[open]')].filter(el => !panel.contains(el) && visible(el));
+    const deleteButton = root => [...root.querySelectorAll('button, [role="button"]')]
+      .filter(el => !panel.contains(el) && visible(el) && enabled(el))
+      .find(el => /^(excluir|excluir(?:\s+\d+)?\s+(?:imagens|itens|arquivos)|delete|delete(?:\s+\d+)?\s+(?:images|items|files))(?:\s*\(\d+\))?$/i
+        .test((el.innerText || el.getAttribute('aria-label') || '').trim()));
+
+    // Só aceita caixas associadas a uma linha com nome de arquivo de imagem.
+    function rows() {
+      const found = [];
+      for (const box of checks(document)) {
+        let node = box.parentElement;
+        for (let depth = 0; node && depth < 9; depth++, node = node.parentElement) {
+          if (node === document.body || node === document.documentElement) break;
+          if (checks(node).length !== 1) break;
+          const text = node.innerText || '';
+          if (/\.(png|jpe?g|webp|gif|avif|bmp|svg|heic)(?=\s|$)/i.test(text) && visible(node)) {
+            found.push({ box, node });
+            break;
+          }
+        }
+      }
+      return found;
+    }
+    let listScroller = null;
+    function findScroller(anchor) {
+      for (let node = anchor?.parentElement; node; node = node.parentElement) {
+        if (/(auto|scroll)/.test(getComputedStyle(node).overflowY) && node.clientHeight > 0)
+          return node;
+      }
+      if (listScroller?.isConnected && visible(listScroller)) return listScroller;
+      const candidates = [...document.querySelectorAll('main, main *, [role="main"], [role="main"] *')]
+        .filter(node => !panel.contains(node) && visible(node) && node.clientHeight > 150 &&
+          node.scrollHeight > node.clientHeight + 2 && /(auto|scroll)/.test(getComputedStyle(node).overflowY));
+      candidates.sort((a, b) => b.clientHeight * b.clientWidth - a.clientHeight * a.clientWidth);
+      return candidates[0] || document.scrollingElement;
+    }
+    async function loadMore(removed, target) {
+      // Avança em passos para também funcionar com listas virtualizadas.
+      // Só rola entre lotes, nunca enquanto aguarda uma exclusão.
+      const deadline = Date.now() + 30000;
+      let bottomTries = 0;
+      while (Date.now() < deadline) {
+        if (stop || !validPage()) throw new Error('Interrompido.');
+        if (dialogs().length) throw new Error('Feche o diálogo aberto antes de continuar.');
+        if (rows().length) return true;
+        const scroller = findScroller();
+        if (!scroller) return false;
+        listScroller = scroller;
+        status.textContent = `${removed}/${target} removidas. Rolando para carregar mais imagens…`;
+        const previousHeight = scroller.scrollHeight;
+        const previousTop = scroller.scrollTop;
+        scroller.scrollTop = previousTop + Math.max(300, scroller.clientHeight * 0.8);
+        // Reavisa os observadores mesmo quando a lista já está no final.
+        scroller.dispatchEvent(new Event('scroll', { bubbles: true }));
+        for (let i = 0; i < 8; i++) {
+          await delay(250);
+          if (stop || !validPage()) throw new Error('Interrompido.');
+          if (rows().length) return true;
+        }
+        const atBottom = scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 4;
+        bottomTries = atBottom && scroller.scrollHeight === previousHeight ? bottomTries + 1 : 0;
+        if (bottomTries >= 5) return false;
+      }
+      return false;
+    }
+    const panel = ui.root;
+    const section = panel.querySelector('#cclean-images');
+    const quantity = section.querySelector('[data-image-quantity]');
+    const start = section.querySelector('[data-image-start]');
+    const cancel = section.querySelector('[data-image-stop]');
+    const status = section.querySelector('[data-image-status]');
+    const pt = localeKey === 'pt';
+    section.querySelector('[data-image-title]').textContent = pt ? 'Excluir imagens em lotes' : 'Delete images in batches';
+    section.querySelector('[data-image-help]').textContent = pt ? 'Escolha quantas imagens remover. O painel seleciona e exclui em lotes de até 25, carregando mais imagens ao rolar.' : 'Choose how many images to remove. The panel deletes up to 25 per batch and scrolls to load more.';
+    section.querySelector('[data-image-link]').textContent = pt ? 'Abrir imagens do Espaço ↗' : 'Open Space images ↗';
+    section.querySelector('[data-image-quantity-label]').textContent = pt ? 'Quantidade total' : 'Total images';
+    section.querySelector('[data-image-hint]').textContent = pt ? 'Use a visualização em lista na página de imagens.' : 'Use list view on the images page.';
+    section.querySelector('[data-image-warning]').textContent = pt ? 'A exclusão pode ser permanente. Parar não desfaz exclusões já enviadas.' : 'Deletion may be permanent. Stop cannot undo requests already sent.';
+    panel.querySelector('[data-image-tab]').textContent = pt ? 'Imagens' : 'Images';
+    start.textContent = pt ? 'Iniciar exclusão' : 'Start deletion';
+    cancel.textContent = pt ? 'Parar' : 'Stop';
+    cancel.onclick = () => { stop = true; status.textContent = pt ? 'Parando. Uma exclusão já enviada pode ser concluída.' : 'Stopping. An already submitted deletion may finish.'; };
+    function busy(value) {
+      quantity.disabled = value;
+      cancel.disabled = !value;
+      start.disabled = value || !validPage();
+      section.querySelector('[data-image-link]').setAttribute('aria-disabled', String(value));
+      panel.querySelectorAll('.cc-tab').forEach(button => { button.disabled = value; });
+    }
+    section.querySelector('[data-image-link]').onclick = event => { if (running) event.preventDefault(); };
+
+    async function waitFor(test, timeout = 15000) {
+      const end = Date.now() + timeout;
+      while (Date.now() < end) {
+        if (stop || !validPage()) throw new Error('Interrompido.');
+        const value = test();
+        if (value) return value;
+        await delay(250);
+      }
+      throw new Error('A página não respondeu como esperado. Execução interrompida.');
+    }
+
+    start.onclick = async () => {
+      if (running || mutating || !validPage()) return;
+      if (dialogs().length) { status.textContent = 'Feche os diálogos antes de iniciar.'; return; }
+      const target = Number(quantity.value);
+      if (!Number.isSafeInteger(target) || target < 1) {
+        status.textContent = 'Digite uma quantidade inteira maior que zero.';
+        quantity.focus();
+        return;
+      }
+      if (!confirm(`Excluir até ${target} imagens? O script rolará a lista para carregar mais imagens, parará ao atingir esse total e confirmará os diálogos de exclusão. A exclusão pode ser permanente.`)) return;
+      running = true; stop = false; busy(true);
+      let batches = 0, removed = 0;
+      try {
+        while (!stop && validPage() && removed < target) {
+          if (!rows().length && !await loadMore(removed, target)) {
+            status.textContent = `${removed}/${target} removidas. Não encontrei mais imagens após tentar rolar e aguardar o carregamento. Se ainda houver imagens, confira o modo lista ou reinicie.`;
+            break;
+          }
+          const batch = rows().slice(0, Math.min(25, target - removed));
+          if (!batch.length) {
+            status.textContent = `${removed}/${target} removidas. Nenhuma outra imagem reconhecida na lista carregada. Use o modo lista ou carregue mais imagens e reinicie com a quantidade restante.`;
+            break;
+          }
+          listScroller = findScroller(batch[batch.length - 1].node);
+          // Não inclui caixas selecionadas fora das linhas reconhecidas.
+          const known = new Set(rows().map(row => row.box));
+          if (checks(document).some(box => selected(box) && !known.has(box)))
+            throw new Error('Há uma seleção fora das linhas reconhecidas. Limpe a seleção e reinicie.');
+          // Mantém o lote limitado mesmo se já havia várias imagens selecionadas.
+          const wanted = new Set(batch.map(row => row.box));
+          for (const box of checks(document).filter(selected)) {
+            if (!wanted.has(box)) { box.click(); await delay(100); }
+          }
+          for (const { box } of batch) {
+            if (stop || !validPage()) throw new Error('Interrompido.');
+            if (!box.isConnected) throw new Error('A lista mudou. Reinicie para reavaliar as imagens.');
+            if (!selected(box)) { box.click(); await delay(120); }
+          }
+          if (!batch.every(({ box }) => box.isConnected && selected(box)))
+            throw new Error('Não foi possível confirmar a seleção do lote.');
+          status.textContent = `${removed}/${target} removidas. Excluindo lote ${batches + 1} (${batch.length} imagens)…`;
+          const button = await waitFor(() => deleteButton(document));
+          const selectedNow = checks(document).filter(selected);
+          if (selectedNow.length !== batch.length || selectedNow.some(box => !wanted.has(box)))
+            throw new Error('A seleção mudou. Execução interrompida antes da exclusão.');
+          button.click();
+          // Aceita apenas um diálogo que tenha um botão explícito de exclusão.
+          await waitFor(() => dialogs().length || batch.every(({ box }) => !box.isConnected));
+          if (dialogs().length) {
+            const matches = dialogs().map(deleteButton).filter(Boolean);
+            if (matches.length !== 1) throw new Error('Confirmação não reconhecida. Confira o diálogo manualmente.');
+            if (stop || !validPage()) throw new Error('Interrompido.');
+            matches[0].click();
+          }
+          await waitFor(() => !dialogs().length && batch.every(({ node }) => !node.isConnected), 30000);
+          batches++;
+          removed += batch.length;
+          status.textContent = removed === target
+            ? `Concluído: ${removed} imagens removidas.`
+            : `${removed}/${target} removidas. Verificando próximas imagens…`;
+          await delay(1000);
+        }
+      } catch (error) {
+        status.textContent = error.message;
+        console.warn('[Excluir imagens]', error);
+      } finally {
+        running = false; busy(false);
+      }
+    };
+    function refresh() {
+      if (running) return;
+      busy(false);
+      status.textContent = validPage()
+        ? (pt ? 'Pronto. Escolha a quantidade e inicie a exclusão.' : 'Ready. Choose a quantity and start deletion.')
+        : (pt ? 'Abra a página de imagens do Espaço para iniciar.' : 'Open the Space images page to start.');
+    }
+    let previousPage = location.href;
+    setInterval(() => {
+      if (location.href === previousPage) return;
+      previousPage = location.href;
+      if (!validPage()) stop = true;
+      refresh();
+    }, 500);
+    refresh();
+    return { refresh, get running() { return running; } };
+  }
+
   async function init() {
     injectStyles();
     buildUI();
-    await loadAll(false);
+    imageModule = createImageModule();
+    if (location.pathname.replace(/\/$/, '') === '/space' && new URLSearchParams(location.search).get('category') === 'images') {
+      selectModule('images');
+    } else {
+      ui.root.dataset.module = 'chats';
+      await loadAll(false);
+    }
   }
 
   init();

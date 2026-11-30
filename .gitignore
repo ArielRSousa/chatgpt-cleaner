@@ -10,3 +10,6 @@ Thumbs.db
 *.log
 *.tmp
 *.bak
+
+# Local test dependencies
+node_modules/

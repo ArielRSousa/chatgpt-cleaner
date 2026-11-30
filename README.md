@@ -11,7 +11,7 @@ Search, filter by project, archive, restore and clean up large ChatGPT histories
 [![License](https://img.shields.io/badge/license-MIT-blue?style=flat-square)](LICENSE)
 [![ChatGPT](https://img.shields.io/badge/ChatGPT-web-10a37f?style=flat-square)](https://chatgpt.com/)
 
-[Install userscript](https://raw.githubusercontent.com/dotKz/chatgpt-cleaner/main/chatgpt-cleaner.user.js) · [Report a bug](https://github.com/dotKz/chatgpt-cleaner/issues/new?template=bug_report.yml) · [Request a feature](https://github.com/dotKz/chatgpt-cleaner/issues/new?template=feature_request.yml)
+[Install userscript](https://raw.githubusercontent.com/ArielRSousa/chatgpt-cleaner/main/chatgpt-cleaner.user.js) · [Report a bug](https://github.com/dotKz/chatgpt-cleaner/issues/new?template=bug_report.yml) · [Request a feature](https://github.com/dotKz/chatgpt-cleaner/issues/new?template=feature_request.yml)
 
 **English** · [Français](README.fr.md)
 
@@ -24,6 +24,30 @@ Search, filter by project, archive, restore and clean up large ChatGPT histories
 ChatGPT is great at creating conversations. Cleaning up hundreds of them is less fun.
 
 ChatGPT Cleaner adds a compact conversation manager directly to the ChatGPT web app so you can review large histories, isolate project chats, find archived conversations and apply bulk actions without repeatedly opening the sidebar menu.
+
+## Images module (this fork)
+
+Version 1.1.0 adds an **Images / Imagens** tab inside the existing Cleaner panel.
+
+1. Open the Images tab, then **Open Space images** (`https://chatgpt.com/space?category=images`).
+2. Use Space's **list view** so each image has a checkbox and filename.
+3. Enter the **total** number of images to remove and press **Start deletion**.
+4. Review the confirmation. The module selects up to 25 images per batch and scrolls between batches to load more until it reaches the total or cannot find additional images.
+5. **Stop** cancels the remaining work. Requests already submitted may still finish.
+
+The image module uses the page controls, not the conversation API. It refuses to start outside the Images category, stops on navigation, and does not permit chat mutations while image deletion is running. It does not delete chats. Page selector changes or a virtualized row being reused can stop a run; check the status before restarting. Review any existing page selection before starting. Deletion may be permanent.
+
+Opening Space Images selects this module by default and skips loading conversation history. On other pages the normal chat manager remains available. Disable the old standalone image-deletion userscript to avoid duplicate controls.
+
+### Development checks
+
+```sh
+npm ci
+npm run check
+npm test
+```
+
+Tests simulate page selection, confirmation, batch boundaries, scroll loading, stopping, and navigation in jsdom. They do not delete account data. The integrated layout was checked in a browser against a local fixture; live account deletion has not been tested.
 
 ## Features
 
@@ -49,7 +73,7 @@ ChatGPT Cleaner adds a compact conversation manager directly to the ChatGPT web 
 ### Recommended — Tampermonkey
 
 1. Install **Tampermonkey** in your browser.
-2. Open the [raw userscript](https://raw.githubusercontent.com/dotKz/chatgpt-cleaner/main/chatgpt-cleaner.user.js).
+2. Open the [raw userscript](https://raw.githubusercontent.com/ArielRSousa/chatgpt-cleaner/main/chatgpt-cleaner.user.js).
 3. Confirm the installation in Tampermonkey.
 4. Reload [chatgpt.com](https://chatgpt.com/).
 5. Open **ChatGPT Cleaner** from its floating launcher.
