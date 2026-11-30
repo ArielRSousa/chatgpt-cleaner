@@ -6,7 +6,7 @@
 
 Search, filter by project, archive, restore and clean up large ChatGPT histories from a compact UI designed to feel at home inside ChatGPT.
 
-[![Version](https://img.shields.io/badge/version-1.4.0-10a37f?style=flat-square)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.4.1-10a37f?style=flat-square)](CHANGELOG.md)
 [![Userscript](https://img.shields.io/badge/userscript-Violentmonkey%20%7C%20Tampermonkey-111111?style=flat-square)](#installation)
 [![License](https://img.shields.io/badge/license-MIT-blue?style=flat-square)](LICENSE)
 [![ChatGPT](https://img.shields.io/badge/ChatGPT-web-10a37f?style=flat-square)](https://chatgpt.com/)
@@ -33,15 +33,9 @@ Search and filter conversations, review the selected chats, then archive, restor
 | --- | --- | --- |
 | ![Chat list filtered to conversations outside projects, with two chats selected](docs/screenshots/chats-filter-selection.svg) | ![Two selected chats with archive and delete actions](docs/screenshots/chats-bulk-actions.svg) | ![Confirmation dialog before deleting selected chats](docs/screenshots/chats-delete-confirmation.svg) |
 
-### Delete chats from one project
+To delete chats from one project, choose **In projects / Em projetos** in the first filter, choose the project in the second filter, then select the visible chats and click **Delete / Eliminar**. The confirmation names the project. Switching projects clears the previous selection, and deletion with a project filter only targets chats from that project. The project itself is not deleted. Use **Active / Ativos** and **Archives / Arquivados** to review each set separately.
 
-1. Open the **Projects / Projetos** tab and choose a project.
-2. Click **Load chats / Carregar chats**. The module requests conversations from that project directly.
-3. Select individual chats or **Select all / Selecionar tudo**. The module keeps this selection separate from the main chat list.
-4. Click **Delete selected / Excluir selecionados** and confirm the project name and count. The project itself and chats in other projects are left alone.
-5. The status shows progress; **Stop / Parar** prevents the remaining requests after the current one finishes.
-
-Before deletion, the module reloads the selected project's chat list and checks that every selected chat still belongs to it. If the list changes or a request fails, the queue stops and asks you to reload. This flow was tested with mocked API responses; live deletion from a project has not been independently verified.
+The project dropdown loads names from ChatGPT's project sidebar API. If that list is empty, IDs found in the conversation list still appear as fallback entries with shortened IDs; the module does not silently treat all project chats as one project.
 
 ## Images module (this fork)
 
@@ -92,7 +86,6 @@ npm test
 - **Bulk archive** active conversations.
 - **Bulk restore** archived conversations.
 - **Bulk delete** selected conversations with an in-panel confirmation step.
-- **Single-project deletion** with a separate project selection, membership check and progress status.
 - **Direct open action** for jumping back to a conversation before deciding what to do with it.
 - **Automatic language detection** based on ChatGPT / browser language.
 - **15 interface languages** included: English, French, Spanish, German, Italian, Portuguese, Dutch, Polish, Turkish, Russian, Japanese, Korean, Simplified Chinese, Traditional Chinese and Arabic.
@@ -194,10 +187,10 @@ chatgpt-cleaner/
 
 ## Changelog
 
-### v1.4.0
+### v1.4.1
 
-- Added a dedicated Projects tab for loading and deleting chats from one selected project.
-- Kept project selection separate and rechecked project membership before deletion.
+- Use the existing project filter for scoped chat deletion and remove the extra Projects tab.
+- Load project names with the sidebar API parameters used by ChatGPT, with a fallback from conversation IDs.
 
 See [`CHANGELOG.md`](CHANGELOG.md) for the full history.
 

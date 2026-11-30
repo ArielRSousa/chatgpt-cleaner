@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         ChatGPT Cleaner
 // @namespace    https://github.com/ArielRSousa/chatgpt-cleaner
-// @version      1.4.0
-// @description  Manage chats, project chats and Space images in batches from one native-style panel.
+// @version      1.4.1
+// @description  Manage chats and Space images: filter, select and delete in batches from one native-style panel.
 // @author       dotKz
 // @license      MIT
 // @homepageURL  https://github.com/ArielRSousa/chatgpt-cleaner
@@ -32,7 +32,6 @@
   };
 
   let imageModule = null;
-  let projectModule = null;
   let accessToken = null;
   let conversations = [];
   let projects = [];
@@ -433,6 +432,16 @@
     return c.project_name || projects.find(p => p.id === c.gizmo_id)?.name || t('project');
   }
 
+  function includeProjectsFromConversations(projectList, chatList) {
+    const catalog = new Map(projectList.map(project => [project.id, project]));
+    for (const chat of chatList) {
+      if (!isProjectConversation(chat) || catalog.has(chat.gizmo_id)) continue;
+      const name = chat.project_name || `${t('project')} (${chat.gizmo_id.slice(-8)})`;
+      catalog.set(chat.gizmo_id, { id: chat.gizmo_id, name });
+    }
+    return [...catalog.values()].sort((a, b) => a.name.localeCompare(b.name, localeTag, { sensitivity: 'base' }));
+  }
+
   async function getAccessToken() {
     const res = await fetch('/api/auth/session', { credentials: 'include', cache: 'no-store' });
     if (!res.ok) throw new Error(`Session inaccessible (${res.status})`);
@@ -508,7 +517,7 @@
 
     for (let page = 0; page < 100; page++) {
       const params = new URLSearchParams({
-        owned_only: 'true',
+        owned_only: 'false',
         conversations_per_gizmo: '0',
         limit: '100',
       });
@@ -536,7 +545,7 @@
     return output.sort((a, b) => a.name.localeCompare(b.name, localeTag, { sensitivity: 'base' }));
   }
 
-  async function fetchProjectConversations(project, strict = false) {
+  async function fetchProjectConversations(project) {
     const output = [];
     const seenIds = new Set();
     const seenCursors = new Set();
@@ -549,11 +558,9 @@
       if (!res.ok) throw new Error(`${project.name} : HTTP ${res.status}`);
 
       const data = await res.json();
-      if (strict && !Array.isArray(data?.items)) throw new Error('Project response format changed');
       const items = Array.isArray(data?.items) ? data.items : [];
 
       for (const item of items) {
-        if (strict && (!item?.id || (item.gizmo_id && item.gizmo_id !== project.id))) throw new Error('Project conversation mismatch');
         if (!item?.id || seenIds.has(item.id)) continue;
         seenIds.add(item.id);
         output.push({
@@ -565,13 +572,11 @@
       }
 
       const next = data?.cursor ?? data?.next_cursor ?? null;
-      if (strict && next && seenCursors.has(String(next))) throw new Error('Project cursor repeated');
       if (!next || seenCursors.has(String(next))) break;
       seenCursors.add(String(next));
       cursor = String(next);
     }
 
-    if (strict && seenCursors.size >= 1000) throw new Error('Project pagination incomplete');
     return output;
   }
 
@@ -703,27 +708,6 @@
       #cclean-root[data-module="images"] .cc-footer,
       #cclean-root[data-module="images"] .cc-toast,
       #cclean-root[data-module="images"] .cc-sub{display:none!important}
-      #cclean-root[data-module="project"] .cc-search-wrap,
-      #cclean-root[data-module="project"] .cc-toolbar,
-      #cclean-root[data-module="project"] .cc-list-head,
-      #cclean-root[data-module="project"] #cclean-list,
-      #cclean-root[data-module="project"] .cc-footer,
-      #cclean-root[data-module="project"] .cc-toast,
-      #cclean-root[data-module="project"] .cc-sub{display:none!important}
-      #cclean-root .cc-project-module{padding:18px;overflow:auto;flex:1;min-height:0}
-      #cclean-root .cc-project-module p{font-size:12px;line-height:1.5;color:var(--muted);margin:10px 0}
-      #cclean-root .cc-project-module label{display:block;font-size:12px;color:var(--muted);margin-bottom:6px}
-      #cclean-root .cc-project-module select{width:100%;padding:10px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--text);font:inherit}
-      #cclean-root .cc-project-actions{display:flex;gap:8px;margin:12px 0}
-      #cclean-root .cc-project-actions button{padding:10px 12px;border:1px solid var(--line);border-radius:9px;background:var(--surface2);color:var(--text);font:inherit;font-size:12px;cursor:pointer}
-      #cclean-root .cc-project-actions button:disabled{opacity:.45;cursor:not-allowed}
-      #cclean-root .cc-project-list{max-height:260px;overflow:auto;border-top:1px solid var(--line)}
-      #cclean-root .cc-project-row{display:flex;align-items:center;gap:9px;padding:10px 2px;border-bottom:1px solid var(--line);font-size:12px}
-      #cclean-root .cc-project-row span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-      #cclean-root .cc-project-row input{width:16px;height:16px;accent-color:var(--text)}
-      #cclean-root .cc-project-dock{position:sticky;bottom:-18px;background:var(--bg);padding:12px 0 2px;border-top:1px solid var(--line);margin-top:12px}
-      #cclean-root .cc-project-dock .cc-project-delete{flex:1;background:#a32d37;color:#fff;border-color:#a32d37}
-      #cclean-root .cc-project-status{border:1px solid var(--line);border-radius:9px;padding:10px;overflow-wrap:anywhere}
       #cclean-root .cc-images{padding:18px;overflow:auto;flex:1;min-height:0}
       #cclean-root .cc-images p{font-size:12px;line-height:1.5;color:var(--muted);margin:10px 0}
       #cclean-root .cc-image-field{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:13px;color:var(--text)}
@@ -763,7 +747,7 @@
       #cclean-root .cc-image-preview>img{display:block;max-width:100%;max-height:60vh;object-fit:contain;margin:auto}
       #cclean-root .cc-tab:disabled{opacity:.45;cursor:not-allowed}
 
-      .cc-tabs{height:43px;padding:2px 13px 7px;display:flex;align-items:center;gap:3px;flex:0 0 auto;overflow-x:auto;scrollbar-width:thin}
+      .cc-tabs{height:43px;padding:2px 13px 7px;display:flex;align-items:center;gap:3px;flex:0 0 auto}
       .cc-tab{height:34px;padding:0 11px;border:0;border-radius:9px;background:transparent;color:var(--muted);font-size:12px;font-weight:500;cursor:pointer;white-space:nowrap;transition:background .1s ease,color .1s ease}
       .cc-tab:hover{background:var(--hover);color:var(--text)}
       .cc-tab.active{background:var(--surface);color:var(--text)}
@@ -917,7 +901,6 @@
           <button class="cc-tab" data-view="archived"><span data-i18n="archives">${esc(t('archives'))}</span> <span class="cc-tab-count" id="cclean-archive-count">0</span></button>
           <button class="cc-tab" data-view="selected"><span data-i18n="selection">${esc(t('selection'))}</span> <span class="cc-tab-count" id="cclean-selected-tab">0</span></button>
           <button class="cc-tab" data-view="images"><span data-image-tab>Images</span></button>
-          <button class="cc-tab" data-view="project"><span data-project-tab>Projects</span></button>
         </div>
 
         <div id="cclean-images" class="cc-images" hidden>
@@ -936,17 +919,6 @@
             <p class="cc-image-status" data-image-status role="status" aria-live="polite"></p>
           </div>
           <p class="cc-image-warning" data-image-warning></p>
-        </div>
-        <div id="cclean-project-module" class="cc-project-module" hidden>
-          <label for="cclean-project-choice" data-project-choice-label></label>
-          <select id="cclean-project-choice" data-project-choice></select>
-          <div class="cc-project-actions"><button data-project-load></button><button data-project-select-all></button></div>
-          <p data-project-count></p>
-          <div class="cc-project-list" data-project-list></div>
-          <div class="cc-project-dock">
-            <div class="cc-project-actions"><button class="cc-project-delete" data-project-delete></button><button data-project-stop disabled></button></div>
-            <p class="cc-project-status" data-project-status role="status" aria-live="polite"></p>
-          </div>
         </div>
         <div class="cc-toolbar">
           <button class="cc-dropdown-trigger" id="cclean-scope-trigger" data-menu="scope">
@@ -1078,16 +1050,13 @@
   }
 
   function selectModule(view) {
-    if (mutating || imageModule?.running || projectModule?.running) return;
+    if (mutating || imageModule?.running) return;
     const images = view === 'images';
-    const project = view === 'project';
-    ui.root.dataset.module = images ? 'images' : project ? 'project' : 'chats';
+    ui.root.dataset.module = images ? 'images' : 'chats';
     ui.root.querySelector('#cclean-images').hidden = !images;
-    ui.root.querySelector('#cclean-project-module').hidden = !project;
     ui.root.querySelectorAll('.cc-tab').forEach(b => b.classList.toggle('active', b.dataset.view === view));
     closeMenu();
     if (images) { imageModule?.open(); return; }
-    if (project) { projectModule?.open(); return; }
     state.view = view;
     renderLimit = CONFIG.RENDER_LIMIT;
     renderList();
@@ -1107,7 +1076,7 @@
       ui.panel.classList.remove('open');
     };
 
-    ui.refresh.onclick = () => ui.root.dataset.module === 'images' ? imageModule?.refresh() : ui.root.dataset.module === 'project' ? projectModule?.refresh() : loadAll(true);
+    ui.refresh.onclick = () => ui.root.dataset.module === 'images' ? imageModule?.refresh() : loadAll(true);
 
     ui.root.querySelectorAll('.cc-tab').forEach(button => {
       button.onclick = () => {
@@ -1292,6 +1261,7 @@
       ui.menu.onclick = event => {
         const item = event.target.closest('[data-value]');
         if (!item) return;
+        if (state.scope !== item.dataset.value) selectedIds.clear();
         state.scope = item.dataset.value;
         if (state.scope === 'outside') state.projectId = 'all';
         syncFilterLabels();
@@ -1355,6 +1325,7 @@
     ui.menu.onclick = event => {
       const item = event.target.closest('[data-value]');
       if (!item) return;
+      if (state.projectId !== item.dataset.value) selectedIds.clear();
       state.projectId = item.dataset.value;
       if (state.projectId !== 'all') state.scope = 'projects';
       syncFilterLabels();
@@ -1485,9 +1456,10 @@
 
   // Native confirmation avoids modal stacking/click interception regressions.
   // This is intentionally synchronous and called only from the user's click.
-  function confirmDelete(count) {
+  function confirmDelete(count, project = null) {
     const message = tp('deleteConfirmOne', 'deleteConfirmOther', count);
-    return window.confirm(`${t('deleteTitle')}\n\n${message}`);
+    const scope = project ? `\n${t('project')}: ${project.name}\n` : '';
+    return window.confirm(`${t('deleteTitle')}${scope}\n${message}`);
   }
 
   function closeDialog() {
@@ -1511,9 +1483,12 @@
       payload = { is_archived: false };
       verb = t('restoring');
     } else {
+      const project = state.projectId === 'all' ? null : projects.find(p => p.id === state.projectId);
+      if (state.projectId !== 'all' && !project) return;
+      if (project) targets = allSelected.filter(c => c.gizmo_id === project.id);
       payload = { is_visible: false };
       verb = t('deleting');
-      if (!targets.length || !confirmDelete(targets.length)) return;
+      if (!targets.length || !confirmDelete(targets.length, project)) return;
     }
 
     if (!targets.length) return;
@@ -1578,6 +1553,7 @@
       if (generation !== loadGeneration) return;
 
       conversations = mergeConversationSources(active, archived, projectChats);
+      projects = includeProjectsFromConversations(projects, conversations);
       const projectMap = new Map(projects.map(p => [p.id, p.name]));
       conversations = conversations.map(c => ({
         ...c,
@@ -1603,133 +1579,6 @@
         updateCounters();
       }
     }
-  }
-
-  function createProjectModule() {
-    const section = ui.root.querySelector('#cclean-project-module');
-    const get = selector => section.querySelector(selector);
-    const choice = get('[data-project-choice]');
-    const list = get('[data-project-list]');
-    const status = get('[data-project-status]');
-    const loadButton = get('[data-project-load]');
-    const selectButton = get('[data-project-select-all]');
-    const deleteButton = get('[data-project-delete]');
-    const stopButton = get('[data-project-stop]');
-    const text = (pt, en) => localeKey === 'pt' ? pt : en;
-    const accountId = () => document.documentElement.getAttribute('data-theme-account-id') || null;
-    let available = [], items = [], selected = new Set(), project = null;
-    let loaded = false, running = false, stopped = false, generation = 0, identity = null;
-
-    function reset(message) {
-      items = []; selected.clear(); loaded = false; identity = null;
-      status.textContent = message;
-      render();
-    }
-    function render() {
-      const busy = running || loading || mutating;
-      choice.disabled = busy;
-      loadButton.disabled = busy || !project;
-      selectButton.disabled = busy || !loaded || !items.length;
-      deleteButton.disabled = busy || !loaded || !selected.size;
-      stopButton.disabled = !running;
-      get('[data-project-count]').textContent = text(`${items.length} chats no projeto · ${selected.size} selecionados`, `${items.length} project chats · ${selected.size} selected`);
-      selectButton.textContent = selected.size === items.length && items.length ? t('deselectAll') : t('selectAll');
-      list.replaceChildren(...items.map(item => {
-        const row = document.createElement('label'); row.className = 'cc-project-row';
-        const box = document.createElement('input'); box.type = 'checkbox'; box.checked = selected.has(item.id); box.disabled = busy;
-        box.addEventListener('change', () => { if (box.checked) selected.add(item.id); else selected.delete(item.id); render(); });
-        const name = document.createElement('span'); name.textContent = item.title || t('untitled'); name.title = name.textContent;
-        row.append(box, name); return row;
-      }));
-    }
-    async function loadProjects() {
-      if (running || loading || mutating) return;
-      const serial = ++generation;
-      status.textContent = text('Carregando projetos…', 'Loading projects…');
-      try {
-        accessToken = await getAccessToken();
-        const result = await fetchProjects();
-        if (serial !== generation) return;
-        available = result;
-        const oldId = project?.id;
-        choice.replaceChildren(new Option(text('Escolha um projeto', 'Choose a project'), ''));
-        for (const entry of available) choice.add(new Option(entry.name, entry.id));
-        choice.value = available.some(p => p.id === oldId) ? oldId : '';
-        project = available.find(p => p.id === choice.value) || null;
-        reset(text(`${available.length} projetos encontrados. Escolha um para carregar os chats.`, `${available.length} projects found. Choose one to load its chats.`));
-      } catch (error) { reset(`${t('error')}: ${error.message}`); }
-    }
-    async function loadChats() {
-      if (!project || running || loading || mutating) return;
-      const current = { ...project }, serial = ++generation;
-      reset(text('Carregando chats deste projeto…', 'Loading chats from this project…'));
-      loadButton.disabled = true;
-      try {
-        accessToken = await getAccessToken();
-        const user = await (await fetch('/api/auth/session', { credentials:'include', cache:'no-store' })).json();
-        if (!user?.user?.id) throw new Error('Session identity unavailable');
-        const found = await fetchProjectConversations(current, true);
-        if (serial !== generation || project?.id !== current.id) return;
-        items = found; loaded = true;
-        identity = { userId:user.user.id, accountId:accountId(), projectId:current.id };
-        status.textContent = text('Confira os títulos antes de selecionar e excluir.', 'Review titles before selecting and deleting.');
-        render();
-      } catch (error) { if (serial === generation) reset(`${t('error')}: ${error.message}`); }
-    }
-    async function removeSelected() {
-      if (!loaded || !project || !selected.size || running || loading || mutating) return;
-      const current = { ...project }, targets = items.filter(item => selected.has(item.id));
-      const message = text(`Excluir ${targets.length} chats do projeto “${current.name}”? O projeto e os chats de outros projetos não serão excluídos.`, `Delete ${targets.length} chats from “${current.name}”? The project and chats in other projects will remain.`);
-      if (!window.confirm(message)) return;
-      running = true; mutating = true; stopped = false; render();
-      let done = 0;
-      try {
-        if (!identity || identity.projectId !== current.id || accountId() !== identity.accountId) throw new Error(text('Conta ou projeto mudou. Recarregue a lista.', 'Account or project changed. Reload the list.'));
-        const session = await (await fetch('/api/auth/session', { credentials:'include', cache:'no-store' })).json();
-        if (session?.user?.id !== identity.userId) throw new Error(text('Conta mudou. Recarregue a lista.', 'Account changed. Reload the list.'));
-        accessToken = session.accessToken;
-        const latestProjects = await fetchProjects();
-        if (!latestProjects.some(p => p.id === current.id)) throw new Error(text('Projeto não encontrado. Recarregue a lista.', 'Project not found. Reload the list.'));
-        const latest = await fetchProjectConversations(current, true);
-        const valid = new Set(latest.map(item => item.id));
-        if (targets.some(item => !valid.has(item.id))) throw new Error(text('A lista do projeto mudou. Recarregue antes de excluir.', 'Project list changed. Reload before deleting.'));
-        for (const item of targets) {
-          if (stopped) break;
-          if (accountId() !== identity.accountId) throw new Error(text('Conta mudou. Interrompido.', 'Account changed. Stopped.'));
-          status.textContent = `${t('deleting')} ${done + 1}/${targets.length}: ${item.title || t('untitled')}`;
-          const response = await patchConversation(item.id, { is_visible:false });
-          if (!response.ok) throw new Error(`HTTP ${response.status}`);
-          done++; selected.delete(item.id); items = items.filter(chat => chat.id !== item.id);
-          conversations = conversations.filter(chat => chat.id !== item.id);
-          selectedIds.delete(item.id);
-          renderList();
-          if (done < targets.length) await sleep(CONFIG.MUTATION_DELAY);
-        }
-        status.textContent = text(`${done}/${targets.length} chats excluídos${stopped ? ' · interrompido' : ''}.`, `${done}/${targets.length} chats deleted${stopped ? ' · stopped' : ''}.`);
-      } catch (error) {
-        loaded = false;
-        status.textContent = text(`${done} exclusões confirmadas. Fila interrompida: ${error.message} Recarregue a lista.`, `${done} confirmed deletions. Queue stopped: ${error.message} Reload the list.`);
-      } finally { running = false; mutating = false; render(); }
-    }
-    choice.onchange = () => { ++generation; project = available.find(p => p.id === choice.value) || null; reset(text('Clique em Carregar chats para ver somente este projeto.', 'Click Load chats to see only this project.')); };
-    loadButton.onclick = loadChats;
-    selectButton.onclick = () => { if (!loaded || running) return; selected = selected.size === items.length ? new Set() : new Set(items.map(item => item.id)); render(); };
-    deleteButton.onclick = removeSelected;
-    stopButton.onclick = () => { stopped = true; status.textContent = text('Parando após a requisição atual…', 'Stopping after the current request…'); };
-    get('[data-project-choice-label]').textContent = text('Projeto', 'Project');
-    loadButton.textContent = text('Carregar chats', 'Load chats');
-    deleteButton.textContent = text('Excluir selecionados', 'Delete selected');
-    stopButton.textContent = text('Parar', 'Stop');
-    ui.root.querySelector('[data-project-tab]').textContent = text('Projetos', 'Projects');
-    reset(text('Escolha um projeto para começar.', 'Choose a project to begin.'));
-    return {
-      open: async () => {
-        while (loading && ui.root.dataset.module === 'project') await sleep(100);
-        if (ui.root.dataset.module === 'project') await loadProjects();
-      },
-      refresh:loadProjects,
-      get running() { return running; },
-    };
   }
 
   // Space API contract observed in ChatGPT's public client on 2026-11-30.
@@ -2096,7 +1945,6 @@
     injectStyles();
     buildUI();
     imageModule = createImageModule();
-    projectModule = createProjectModule();
     if (location.pathname.replace(/\/$/, '') === '/space' && new URLSearchParams(location.search).get('category') === 'images') {
       selectModule('images');
     } else {

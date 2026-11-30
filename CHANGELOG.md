@@ -4,12 +4,16 @@ All notable changes to **ChatGPT Cleaner** will be documented in this file.
 
 The project follows [Semantic Versioning](https://semver.org/).
 
+## 1.4.1 — 2026-11-30
+
+- Remove the extra Projects tab and use the existing project dropdown for scoped deletion.
+- Request the sidebar project catalog with `owned_only=false`, as used by ChatGPT's web client.
+- Populate fallback project entries from conversation IDs when the sidebar catalog is empty.
+- Clear the prior selection when changing scope or project; limit deletion to the chosen project's chats and show its name in confirmation.
+
 ## 1.4.0 — 2026-11-30
 
-- Add a Projects tab to load chats directly from a single chosen project.
-- Keep project selection separate from the general chat selection and clear it when switching projects.
-- Recheck project membership and account identity before deletion; confirm the chosen project and count.
-- Show deletion progress and allow stopping after the current request.
+- Added a separate Projects tab for scoped deletion. Replaced by the simpler filter flow in 1.4.1.
 
 
 ## 1.3.0 — 2026-11-30
